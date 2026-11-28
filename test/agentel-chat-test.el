@@ -194,7 +194,8 @@
     (agentel-chat-test-update
      '((sessionUpdate . "tool_call_update") (toolCallId . "t1") (title . "Edit the file a")
        (status . "completed")
-       (content . [((type . "diff") (path . "/tmp/a") (oldText . "x") (newText . "y"))])))
+       (content . [((type . "diff") (path . "/tmp/a")
+                    (patch . ((text . "--- /tmp/a\n+++ /tmp/a\n@@ -1 +1 @@\n-x\n+y\n"))))])))
     (goto-char (point-min))
     (search-forward "Edit the")
     (agentel-chat-toggle)

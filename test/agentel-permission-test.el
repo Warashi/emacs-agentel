@@ -86,7 +86,7 @@
        (subject . ((type . "tool_call")
                    (toolCall . ((title . "Edit a")
                                 (content . [((type . "diff") (path . "/tmp/a")
-                                             (oldText . "x") (newText . "y"))])))))
+                                             (patch . ((text . "--- /tmp/a\n+++ /tmp/a\n@@ -1 +1 @@\n-x\n+y\n"))))])))))
        (options . [((optionId . "reject") (name . "No"))])))
     (goto-char (point-min))
     (search-forward "+y")
