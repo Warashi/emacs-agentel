@@ -10,6 +10,11 @@
 ;; declare, routes `session/update' notifications to the session
 ;; registry, and hands requests from the agent to the handler the
 ;; feature registered for the method.
+;;
+;; The features speak ACP version 2.  For an agent of another version,
+;; the translator registered in `agentel-connection-translators' turns
+;; what goes to the agent into its version and what comes from it into
+;; version 2, where it goes out and comes in.
 
 ;;; Code:
 
@@ -46,13 +51,28 @@ params, for example to withdraw a question on `$/cancel_request'.")
 (defvar agentel-connection-stderr-functions nil
   "Abnormal hook run with a connection and the lines its agent wrote to stderr.")
 
+(defvar agentel-connection-translators nil
+  "Alist of ACP version to the translator between it and version 2.
+A translator is a plist of functions, each of which may be left out:
+
+:request  called with the connection, the method and the params of a
+          request or notification agentel sends, returns (METHOD
+          . PARAMS) to send instead.
+:result   called with the connection, the method and the params of the
+          request as sent, and its result, returns the result to hand
+          on.  It may tell updates with `agentel-connection-deliver'.
+:update   called with the connection and the params of a
+          `session/update', returns the list of params to route.
+:agent-request  called with the connection, the method and the params
+          of a request of the agent, returns the params to handle.")
+
 (defconst agentel-connection--stderr-lines 20
   "Number of stderr lines of the agent kept for error reports.")
 
 (cl-defstruct (agentel-connection (:constructor agentel-connection--make)
                                   (:copier nil))
   "One agent process."
-  client info stderr stopping on-update)
+  client protocol-version info stderr stopping on-update)
 
 (defun agentel-connection--record-stderr (connection text)
   "Keep the last lines of the stderr TEXT of CONNECTION and pass them on."
@@ -104,13 +124,28 @@ SHOWN adds those for a connection whose sessions are shown."
           (lm-header "Version")))
       "0"))
 
+(defun agentel-connection--translator (connection key &optional version)
+  "Return the function KEY of the translator of CONNECTION, or nil.
+VERSION is the ACP version, by default the one CONNECTION speaks."
+  (plist-get (alist-get (or version (agentel-connection-version connection))
+                        agentel-connection-translators)
+             key))
+
+(defun agentel-connection-deliver (connection params)
+  "Route the `session/update' PARAMS of version 2 that came on CONNECTION."
+  (if-let* ((on-update (agentel-connection-on-update connection)))
+      (funcall on-update params)
+    (agentel-session-dispatch params connection)))
+
 (defun agentel-connection--on-notification (connection notification)
   "Handle NOTIFICATION from the agent on CONNECTION."
   (let-alist notification
     (if (equal .method "session/update")
-        (if-let* ((on-update (agentel-connection-on-update connection)))
-            (funcall on-update .params)
-          (agentel-session-dispatch .params connection))
+        (dolist (params (if-let* ((translate (agentel-connection--translator
+                                              connection :update)))
+                            (funcall translate connection .params)
+                          (list .params)))
+          (agentel-connection-deliver connection params))
       (run-hook-with-args 'agentel-connection-notification-functions
                           connection .method .params))))
 
@@ -119,7 +154,11 @@ SHOWN adds those for a connection whose sessions are shown."
   (let-alist request
     (if-let* ((handler (alist-get .method agentel-connection-request-handlers
                                   nil nil #'equal)))
-        (funcall handler connection .id .params)
+        (funcall handler connection .id
+                 (if-let* ((translate (agentel-connection--translator
+                                       connection :agent-request)))
+                     (funcall translate connection .method .params)
+                   .params))
       (agentel-connection-respond-error
        connection .id -32601 (format "Method not found: %s" .method)))))
 
@@ -133,8 +172,11 @@ SHOWN adds those for a connection whose sessions are shown."
     (run-hook-with-args 'agentel-connection-exit-functions connection)))
 
 (defun agentel-connection-version (connection)
-  "Return the ACP version CONNECTION speaks, or nil before initialize."
-  (alist-get 'protocolVersion (agentel-connection-info connection)))
+  "Return the ACP version CONNECTION speaks.
+It is the version asked for from the start, as initialize itself is
+sent in it."
+  (or (agentel-connection-protocol-version connection)
+      (alist-get 'protocolVersion (agentel-connection-info connection))))
 
 (defun agentel-connection--initialize-params (version shown)
   "Return the params of the initialize request for ACP VERSION.
@@ -161,7 +203,8 @@ Return the connection."
   (let* ((client (acp-make-client :command command
                                   :command-params args
                                   :environment-variables env))
-         (connection (agentel-connection--make :client client :on-update on-update))
+         (connection (agentel-connection--make :client client :on-update on-update
+                                               :protocol-version protocol-version))
          (default-directory (file-name-as-directory (or cwd default-directory))))
     (acp-subscribe-to-notifications
      :client client
@@ -221,20 +264,33 @@ Return the connection."
   (when-let* ((process (agentel-connection-process connection)))
     (process-live-p process)))
 
+(defun agentel-connection--outgoing (connection method params)
+  "Return (METHOD . PARAMS) as CONNECTION sends them to its agent."
+  (if-let* ((translate (agentel-connection--translator connection :request)))
+      (funcall translate connection method params)
+    (cons method params)))
+
 (cl-defun agentel-connection-request (connection method params &key on-success on-failure)
   "Send the request METHOD with PARAMS on CONNECTION.
 ON-SUCCESS is called with the result and ON-FAILURE with the error."
-  (acp-send-request
-   :client (agentel-connection-client connection)
-   :request `((:method . ,method) (:params . ,params))
-   :on-success on-success
-   :on-failure on-failure))
+  (pcase-let ((`(,method . ,params) (agentel-connection--outgoing connection method params))
+              (translate (agentel-connection--translator connection :result)))
+    (acp-send-request
+     :client (agentel-connection-client connection)
+     :request `((:method . ,method) (:params . ,params))
+     :on-success (if translate
+                     (lambda (result)
+                       (let ((result (funcall translate connection method params result)))
+                         (when on-success (funcall on-success result))))
+                   on-success)
+     :on-failure on-failure)))
 
 (defun agentel-connection-notify (connection method params)
   "Send the notification METHOD with PARAMS on CONNECTION."
-  (acp-send-notification
-   :client (agentel-connection-client connection)
-   :notification `((:method . ,method) (:params . ,params))))
+  (pcase-let ((`(,method . ,params) (agentel-connection--outgoing connection method params)))
+    (acp-send-notification
+     :client (agentel-connection-client connection)
+     :notification `((:method . ,method) (:params . ,params)))))
 
 (defun agentel-connection-respond (connection id result)
   "Answer the agent request ID on CONNECTION with RESULT."

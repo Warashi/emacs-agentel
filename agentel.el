@@ -26,6 +26,7 @@
 (require 'project)
 (require 'agentel-session)
 (require 'agentel-connection)
+(require 'agentel-acp-v1)
 (require 'agentel-conversation)
 (require 'agentel-unprompted)
 (require 'agentel-chat)
