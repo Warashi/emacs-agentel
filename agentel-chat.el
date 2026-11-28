@@ -307,7 +307,7 @@ of a start that failed is never folded, since its lines tell why."
   (replace-regexp-in-string "^" "    " text))
 
 (defcustom agentel-chat-running-output-lines 5
-  "Number of the last lines of output a folded tool call shows until it ends."
+  "Number of the last lines of a terminal a folded tool call shows until it ends."
   :type 'natnum
   :group 'agentel)
 
@@ -322,8 +322,9 @@ of a start that failed is never folded, since its lines tell why."
   "Render the tool call ENTRY, folded when OPTIONS say so.
 The header is one line in the :width of OPTIONS, led by why the tool
 is called when the agent tells it; a title cut short there shows in
-full on top of the output.  A folded tool call that has not ended
-shows the last `agentel-chat-running-output-lines' lines of its output."
+full on top of the output.  A folded tool call whose output is that of
+a terminal shows its last `agentel-chat-running-output-lines' lines
+until it ended."
   (let* ((status (agentel-store-get entry 'status))
          (collapsed (plist-get options :collapsed))
          (icon (or (alist-get status agentel-chat--status-icons) "…"))
@@ -349,7 +350,10 @@ shows the last `agentel-chat-running-output-lines' lines of its output."
      (cond
       ((not foldable) header)
       ((not collapsed) (concat header "\n" (agentel-chat--body body)))
-      ((and (memq status '(pending running)) (> agentel-chat-running-output-lines 0)
+      ;; A tool call that waits for permission is pending too, with the
+      ;; change it asks for as its output.
+      ((and (agentel-store-get entry 'terminal)
+            (memq status '(pending running)) (> agentel-chat-running-output-lines 0)
             (not (string-blank-p output)))
        (concat header "\n"
                (agentel-chat--body

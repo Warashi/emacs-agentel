@@ -298,30 +298,42 @@
     (should (= (string-width (agentel-ui-view tool :width 20 :collapsed t)) 20))
     (should (= (string-width (agentel-ui-view tool :width 30 :collapsed t)) 30))))
 
-(ert-deftest agentel-chat-shows-the-end-of-the-output-of-a-folded-running-tool ()
+(ert-deftest agentel-chat-shows-the-end-of-the-terminal-of-a-folded-running-tool ()
   (let ((agentel-chat-running-output-lines 2)
         (tool (agentel-store-model--make
                :type 'tool
                :data '((title . "make") (status . running)
-                       (output . "one\ntwo\nthree\n")))))
+                       (output . "one\ntwo\nthree\n") (terminal . t)))))
     (should (equal (substring-no-properties
                     (agentel-ui-view tool :width 80 :collapsed t))
                    "▸ ⟳ make\n    two\n    three"))))
 
-(ert-deftest agentel-chat-shows-the-end-of-the-output-of-a-folded-pending-tool ()
+(ert-deftest agentel-chat-shows-the-end-of-the-terminal-of-a-folded-pending-tool ()
   ;; claude-agent-acp keeps a Bash tool call pending while its output comes.
   (let ((agentel-chat-running-output-lines 1)
         (tool (agentel-store-model--make
                :type 'tool
-               :data '((title . "make") (status . pending) (output . "one\ntwo")))))
+               :data '((title . "make") (status . pending) (output . "one\ntwo")
+                       (terminal . t)))))
     (should (equal (substring-no-properties
                     (agentel-ui-view tool :width 80 :collapsed t))
                    "▸ … make\n    two"))))
 
+(ert-deftest agentel-chat-folds-a-pending-tool-whose-output-is-no-terminal ()
+  ;; A file change waits for permission pending, its diff in the output.
+  (let ((tool (agentel-store-model--make
+               :type 'tool
+               :data '((title . "Edit a") (status . pending)
+                       (output . "--- a\n+++ a\n@@ -1 +1 @@\n-x\n+y")))))
+    (should (equal (substring-no-properties
+                    (agentel-ui-view tool :width 80 :collapsed t))
+                   "▸ … Edit a"))))
+
 (ert-deftest agentel-chat-folds-the-output-of-a-tool-that-ended ()
   (let ((tool (agentel-store-model--make
                :type 'tool
-               :data '((title . "make") (status . done) (output . "built")))))
+               :data '((title . "make") (status . done) (output . "built")
+                       (terminal . t)))))
     (should (equal (substring-no-properties
                     (agentel-ui-view tool :width 80 :collapsed t))
                    "▸ ✓ make"))))

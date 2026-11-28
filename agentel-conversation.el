@@ -117,7 +117,8 @@ It is called with the item and non-nil when the item was added."
   "Return the DATA of a tool call changed by MESSAGE.
 The message carries the fields it changes: `title', `why' the agent
 calls it, `status', one of `pending', `running', `done', `failed',
-`cancelled' and `paused', and `output' as text."
+`cancelled' and `paused', `output' as text, and `terminal', non-nil
+when the output is that of a terminal."
   (pcase message
     (`(update ,fields)
      (dolist (field fields data)

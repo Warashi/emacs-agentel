@@ -96,7 +96,7 @@ or (close ID); news of an unknown terminal is ignored."
                                     `(update ,id ,fields)))
           (when text
             (agentel-conversation-send session (cons 'tool (alist-get 'tool (cdr task)))
-                                       'tool `(update ((output . ,text)))))
+                                       'tool `(update ((output . ,text) (terminal . t)))))
           (when exit
             (agentel-store-dispatch store 'async-tasks 'agentel-async-tasks
                                     `(close ,id))))))))

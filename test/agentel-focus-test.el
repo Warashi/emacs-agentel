@@ -304,12 +304,9 @@ questions open."
 (ert-deftest agentel-focus-shows-the-output-of-a-running-command-as-it-comes ()
   (agentel-focus-test-with-session
     (agentel-focus-test-prompt session "run the tests")
-    (agentel-session-dispatch
-     '((sessionId . "s1")
-       (update . ((sessionUpdate . "tool_call_update") (toolCallId . "t1")
-                  (title . "make test") (status . "in_progress")
-                  (content . [((type . "content")
-                               (content . ((type . "text") (text . "Ran 3 tests"))))])))))
+    (agentel-conversation-send session '(tool . "t1") 'tool
+                               '(update ((title . "make test") (status . pending)
+                                         (output . "Ran 3 tests") (terminal . t))))
     (should (string-match-p "make test\n +Ran 3 tests" (agentel-focus-test-visible)))))
 
 (provide 'agentel-focus-test)

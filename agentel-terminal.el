@@ -68,7 +68,7 @@ A `raw' output, as the agent sent it, also gives the terminal its
     (let-alist terminal
       (when (and .tool .output)
         (agentel-conversation-send session (cons 'tool .tool) 'tool
-                                   `(update ((output . ,.output))))))))
+                                   `(update ((output . ,.output) (terminal . t))))))))
 
 (defun agentel-terminal--on-update (session update)
   "Follow the terminals of SESSION through UPDATE."
