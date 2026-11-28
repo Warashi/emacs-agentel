@@ -519,8 +519,11 @@ Like the adapter, the turn stays open while the subagent lives."
   (alist-get 'terminal_output (alist-get '_meta agentel-mock--client-capabilities)))
 
 (defun agentel-mock--base64 (text)
-  "Return TEXT encoded as terminal output."
-  (base64-encode-string (encode-coding-string text 'utf-8) t))
+  "Return TEXT encoded as terminal output.
+Like claude-agent-acp 0.107.1 on, a line feed goes with a carriage return."
+  (base64-encode-string
+   (encode-coding-string (string-replace "\n" "\r\n" text) 'utf-8)
+   t))
 
 (defun agentel-mock--terminal-start (session-id)
   "Start a background command in a terminal of SESSION-ID, as version 2 does."

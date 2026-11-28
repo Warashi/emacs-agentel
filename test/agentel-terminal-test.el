@@ -66,6 +66,29 @@
     (should (equal (agentel-terminal-test-output session "t1")
                    "built\n[exited with code 0]\n"))))
 
+(ert-deftest agentel-terminal-shows-crlf-as-line-ends ()
+  (agentel-terminal-test-with-session
+    (agentel-terminal-test-start "t1" "make")
+    (agentel-terminal-test-update
+     '(sessionUpdate . "terminal_update") '(terminalId . "t1")
+     `(output . ((data . ,(agentel-terminal-test-base64 "built\r")))))
+    (agentel-terminal-test-update
+     '(sessionUpdate . "terminal_output_chunk") '(terminalId . "t1")
+     `(data . ,(agentel-terminal-test-base64 "\nok\r\n")))
+    (should (equal (agentel-terminal-test-output session "t1") "built\nok\n"))))
+
+(ert-deftest agentel-terminal-writes-over-a-line-after-a-carriage-return ()
+  (agentel-terminal-test-with-session
+    (agentel-terminal-test-start "t1" "curl -O x")
+    (agentel-terminal-test-update
+     '(sessionUpdate . "terminal_update") '(terminalId . "t1")
+     `(output . ((data . ,(agentel-terminal-test-base64 "10%\r50%\r")))))
+    (should (equal (agentel-terminal-test-output session "t1") "50%"))
+    (agentel-terminal-test-update
+     '(sessionUpdate . "terminal_output_chunk") '(terminalId . "t1")
+     `(data . ,(agentel-terminal-test-base64 "100%\r\nabc\rX")))
+    (should (equal (agentel-terminal-test-output session "t1") "100%\nXbc"))))
+
 (ert-deftest agentel-terminal-shows-output-that-came-before-its-tool-call ()
   (agentel-terminal-test-with-session
     (agentel-terminal-test-update

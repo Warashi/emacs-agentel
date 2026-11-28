@@ -34,16 +34,36 @@ call that shows it."
   (gethash id (agentel-terminal--table session)))
 
 (defun agentel-terminal--decode (data)
-  "Return the terminal output DATA decoded from base64."
-  (decode-coding-string (base64-decode-string data) 'utf-8))
+  "Return the terminal output DATA decoded from base64.
+The line ends stay as they came, since `utf-8' would take a chunk
+ending in a carriage return for one with Mac line ends."
+  (decode-coding-string (base64-decode-string data) 'utf-8-unix))
+
+(defun agentel-terminal--line (line)
+  "Return LINE as a terminal shows it, each carriage return writing over it."
+  (let ((shown ""))
+    (dolist (part (split-string line "\r"))
+      (setq shown (concat part (substring shown (min (length part) (length shown))))))
+    shown))
+
+(defun agentel-terminal--text (raw)
+  "Return the terminal output RAW as text, with lines ended by line feeds."
+  (mapconcat #'agentel-terminal--line
+             (split-string (string-replace "\r\n" "\n" raw) "\n")
+             "\n"))
 
 (defun agentel-terminal--change (session id fields)
   "Merge the alist FIELDS into the terminal ID of SESSION.
-The tool call showing the terminal shows its output."
+A `raw' output, as the agent sent it, also gives the terminal its
+`output' as text.  The tool call showing the terminal shows the text."
   (let* ((table (agentel-terminal--table session))
          (terminal (copy-alist (gethash id table))))
     (pcase-dolist (`(,key . ,value) fields)
       (setf (alist-get key terminal) value))
+    ;; The raw output is kept, as a line feed may come in the chunk after
+    ;; the carriage return it goes with.
+    (when-let* ((raw (alist-get 'raw fields)))
+      (setf (alist-get 'output terminal) (agentel-terminal--text raw)))
     (puthash id terminal table)
     (let-alist terminal
       (when (and .tool .output)
@@ -58,13 +78,13 @@ The tool call showing the terminal shows its output."
        (agentel-terminal--change
         session .terminalId
         (seq-filter #'cdr `((command . ,.command)
-                            (output . ,(and .output.data
-                                            (agentel-terminal--decode .output.data)))))))
+                            (raw . ,(and .output.data
+                                         (agentel-terminal--decode .output.data)))))))
       ("terminal_output_chunk"
-       (let ((output (alist-get 'output (agentel-terminal-get session .terminalId))))
+       (let ((raw (alist-get 'raw (agentel-terminal-get session .terminalId))))
          (agentel-terminal--change
           session .terminalId
-          `((output . ,(concat output (agentel-terminal--decode .data)))))))
+          `((raw . ,(concat raw (agentel-terminal--decode .data)))))))
       ("tool_call_update"
        (seq-doseq (item .content)
          (when (equal (alist-get 'type item) "terminal")
