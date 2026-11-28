@@ -91,7 +91,7 @@
 (ert-deftest agentel-chat-shows-the-transcript-again-in-a-new-buffer ()
   (agentel-chat-test-with-session
     (agentel-chat-test-chunk "user_message_chunk" "hi")
-    (agentel-chat-test-update '((sessionUpdate . "tool_call") (toolCallId . "t1")
+    (agentel-chat-test-update '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
                                 (title . "Read") (status . "completed")))
     (let ((shown (agentel-chat-test-transcript)))
       (kill-buffer buffer)
@@ -175,7 +175,7 @@
 (ert-deftest agentel-chat-collapses-tool-output-until-toggled ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "Read README.org") (kind . "read") (status . "pending")))
     (agentel-chat-test-update
      '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
@@ -192,7 +192,7 @@
 (ert-deftest agentel-chat-keeps-the-colors-of-a-diff-in-tool-output ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1") (title . "Edit the file a")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1") (title . "Edit the file a")
        (status . "completed")
        (content . [((type . "diff") (path . "/tmp/a") (oldText . "x") (newText . "y"))])))
     (goto-char (point-min))
@@ -205,7 +205,7 @@
 (ert-deftest agentel-chat-keeps-a-long-tool-title-on-one-line-until-toggled ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "cat <<'EOF' > notes.txt\nhello\nEOF") (status . "completed")))
     (should (string-match-p "\\`.*cat <<'EOF' > notes\\.txt…\\'"
                             (agentel-chat-test-transcript)))
@@ -218,7 +218,7 @@
 (ert-deftest agentel-chat-shows-why-a-tool-is-called-before-its-title ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "rm -rf build") (status . "pending")
        (rawInput . ((command . "rm -rf build")
                     (description . "Remove the build directory")))))
@@ -228,7 +228,7 @@
 (ert-deftest agentel-chat-shows-a-reason-already-in-the-title-once ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "Explore the repository") (status . "pending")
        (rawInput . ((description . "Explore the repository")))))
     (should (string-match-p "\\`[^—]*Explore the repository\\'"
@@ -237,7 +237,7 @@
 (ert-deftest agentel-chat-keeps-a-tool-on-one-line-whatever-the-reason-says ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "make") (status . "pending")
        (rawInput . ((description . "Build\nand test")))))
     (should (string-match-p "\\`.*Build…\\'" (agentel-chat-test-transcript)))))
@@ -245,7 +245,7 @@
 (ert-deftest agentel-chat-cannot-fold-a-short-tool-title-without-output ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "ls") (status . "completed")))
     (goto-char (point-min))
     (search-forward "ls")
@@ -255,7 +255,7 @@
 (ert-deftest agentel-chat-cannot-fold-a-tool-title-ending-in-a-newline ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "ls\n") (status . "completed")))
     (should (string-match-p "\\`  ✓ ls\\'" (agentel-chat-test-transcript)))))
 
@@ -349,7 +349,7 @@
 (ert-deftest agentel-chat-updating-an-old-tool-keeps-later-entries-intact ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
        (title . "Run tests") (kind . "execute") (status . "in_progress")))
     (agentel-chat-test-chunk "agent_message_chunk" "Meanwhile")
     (goto-char (point-min))
@@ -368,7 +368,7 @@
   (agentel-chat-test-with-session
     (dolist (id '("t1" "t2" "t3"))
       (agentel-chat-test-update
-       `((sessionUpdate . "tool_call") (toolCallId . ,id) (title . ,id))))
+       `((sessionUpdate . "tool_call_update") (toolCallId . ,id) (title . ,id))))
     (dolist (id '("t2" "t3" "t1"))
       (agentel-chat-test-update
        `((sessionUpdate . "tool_call_update") (toolCallId . ,id)
@@ -379,13 +379,15 @@
 (ert-deftest agentel-chat-shows-the-latest-plan ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
-     '((sessionUpdate . "plan")
-       (entries . [((content . "Write tests") (status . "in_progress"))
-                   ((content . "Implement") (status . "pending"))])))
+     '((sessionUpdate . "plan_update")
+       (plan . ((planId . "todo") (type . "items")
+                (entries . [((content . "Write tests") (status . "in_progress"))
+                            ((content . "Implement") (status . "pending"))])))))
     (agentel-chat-test-update
-     '((sessionUpdate . "plan")
-       (entries . [((content . "Write tests") (status . "completed"))
-                   ((content . "Implement") (status . "in_progress"))])))
+     '((sessionUpdate . "plan_update")
+       (plan . ((planId . "todo") (type . "items")
+                (entries . [((content . "Write tests") (status . "completed"))
+                            ((content . "Implement") (status . "in_progress"))])))))
     (let ((text (agentel-chat-test-transcript)))
       (should (= 1 (how-many "Write tests" (point-min) (point-max))))
       (should (string-match-p "\\[x\\] Write tests" text)))))
@@ -408,7 +410,7 @@
                                 'agentel-chat-test-wide (make-string 100 ?p))
         (agentel-chat-test-chunk "agent_message_chunk" (make-string 100 ?m))
         (agentel-chat-test-update
-         `((sessionUpdate . "tool_call") (toolCallId . "t1")
+         `((sessionUpdate . "tool_call_update") (toolCallId . "t1")
            (title . ,(make-string 100 ?t)) (status . "completed")))
         (should-not (string-match-p "t\\{40\\}" (agentel-chat-test-transcript)))
         (delete-other-windows)
@@ -445,7 +447,7 @@
       (set-window-buffer (split-window-right) (current-buffer))
       (agentel-chat-test-chunk "user_message_chunk" "hi")
       (agentel-chat-test-update
-       '((sessionUpdate . "tool_call") (toolCallId . "t1")
+       '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
          (title . "Read") (status . "completed")))
       (should (string-match-p "Read" (agentel-chat-test-transcript)))
       (should (equal (agentel-chat-input) "")))))
@@ -493,7 +495,7 @@
       (agentel-store-dispatch store 'first 'agentel-chat-test-first "one\ntwo")
       (should (equal (agentel-chat-test-shown) "Hello\n\none\ntwo\nlast\n❯ "))
       (agentel-chat-test-chunk "agent_message_chunk" " again")
-      (agentel-chat-test-update '((sessionUpdate . "tool_call") (toolCallId . "t1")
+      (agentel-chat-test-update '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
                                   (title . "Read")))
       (goto-char (point-max))
       (insert "typed")
@@ -656,13 +658,13 @@
 (defun agentel-chat-test-fill-with-entries ()
   "Show a tool call with output, a thought and a tool call in this buffer."
   (agentel-chat-test-update
-   '((sessionUpdate . "tool_call") (toolCallId . "t1")
+   '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
      (title . "first tool") (status . "completed")
      (content . [((type . "content")
                   (content . ((type . "text") (text . "output body"))))])))
   (agentel-chat-test-chunk "agent_thought_chunk" "pondering")
   (agentel-chat-test-update
-   '((sessionUpdate . "tool_call") (toolCallId . "t2")
+   '((sessionUpdate . "tool_call_update") (toolCallId . "t2")
      (title . "second tool") (status . "completed"))))
 
 (defun agentel-chat-test-line-at-point ()

@@ -18,7 +18,7 @@
 (require 'agentel-conversation)
 
 (defconst agentel-unprompted--work
-  '("agent_message_chunk" "agent_thought_chunk" "tool_call")
+  '("agent_message_chunk" "agent_thought_chunk")
   "Updates that tell the agent works.")
 
 (defun agentel-unprompted--starts-tool-p (session update)

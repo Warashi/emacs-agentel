@@ -78,7 +78,7 @@
                   nil "session/request_permission"
                   '((sessionId . "s1") (toolCall . ((toolCallId . "t1")))
                     (options . [])))
-                 '((subject . ((toolCall . ((toolCallId . "t1")))))
+                 '((subject . ((type . "tool_call") (toolCall . ((toolCallId . "t1")))))
                    (sessionId . "s1") (options . []))))
   (should (equal (agentel-acp-v1--agent-request
                   nil "session/elicitation" '((sessionId . "s1")))

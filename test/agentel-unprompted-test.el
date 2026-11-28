@@ -42,7 +42,7 @@
 (ert-deftest agentel-unprompted-runs-for-thoughts-and-new-tool-calls ()
   (dolist (update '(((sessionUpdate . "agent_thought_chunk")
                      (content . ((type . "text") (text . "Hmm"))))
-                    ((sessionUpdate . "tool_call") (toolCallId . "t1") (title . "Read"))))
+                    ((sessionUpdate . "tool_call_update") (toolCallId . "t1") (title . "Read"))))
     (agentel-unprompted-test-with-session
       (agentel-unprompted-test-update update)
       (should (eq (agentel-session-state session) 'running)))))

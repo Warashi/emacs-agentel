@@ -135,7 +135,7 @@ It has the title, the first prompt, the last
   (let-alist (seq-find (lambda (option)
                          (equal (alist-get 'category option) "model"))
                        (alist-get 'configOptions result))
-    (or .configId .id)))
+    .configId))
 
 (defun agentel-summary-run (cwd excerpt callback)
   "Sum up EXCERPT with `agentel-summary-agent' started in CWD.

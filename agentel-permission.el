@@ -108,9 +108,7 @@ no longer asks."
   "Handle the permission request ID with PARAMS on CONNECTION."
   (if-let* ((session (agentel-session-get (alist-get 'sessionId params) connection)))
       (let* ((options (append (alist-get 'options params) nil))
-             ;; ACP version 2 puts the tool call under the subject.
-             (tool (or (alist-get 'toolCall params)
-                       (alist-get 'toolCall (alist-get 'subject params))))
+             (tool (alist-get 'toolCall (alist-get 'subject params)))
              (content (agentel-conversation--tool-output (alist-get 'content tool)))
              (details (if (and content (not (string-empty-p content)))
                           content

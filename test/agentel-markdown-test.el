@@ -217,7 +217,7 @@ A tool call separates the messages."
   (dolist (text messages)
     (agentel-session-dispatch
      `((sessionId . "s1")
-       (update . ((sessionUpdate . "tool_call") (toolCallId . ,text)
+       (update . ((sessionUpdate . "tool_call_update") (toolCallId . ,text)
                   (title . "Tool") (status . "completed")))))
     (agentel-session-dispatch
      `((sessionId . "s1")

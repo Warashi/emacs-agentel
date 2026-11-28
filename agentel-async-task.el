@@ -62,7 +62,7 @@ or (close ID); news of an unknown terminal is ignored."
 
 (defun agentel-async-task--on-update (session update)
   "Record terminal output and background work reported in UPDATE of SESSION."
-  (when (member (alist-get 'sessionUpdate update) '("tool_call" "tool_call_update"))
+  (when (equal (alist-get 'sessionUpdate update) "tool_call_update")
     (let* ((store (agentel-session-store session))
            (meta (alist-get '_meta update))
            (info (alist-get 'terminal_info meta))

@@ -71,14 +71,14 @@
     (let ((session (agentel-session-create)))
       (agentel-session-send session '(start-turn))
       (agentel-copilot-subagent--withhold-p
-       session '((sessionUpdate . "tool_call") (toolCallId . "toolu_1")
+       session '((sessionUpdate . "tool_call_update") (toolCallId . "toolu_1")
                  (rawInput . ((agent_type . "explore") (prompt . "Look.")))))
       (should (agentel-copilot-subagent--withhold-p session chunk))
       (agentel-session-send session '(finish-turn))
       (should-not (agentel-copilot-subagent--withhold-p session chunk)))))
 
 (defconst agentel-copilot-subagent-test-task
-  '((sessionUpdate . "tool_call") (toolCallId . "toolu_1")
+  '((sessionUpdate . "tool_call_update") (toolCallId . "toolu_1")
     (rawInput . ((agent_type . "explore") (prompt . "Look."))))
   "A task that runs a Copilot subagent in the foreground.")
 

@@ -33,7 +33,7 @@
   "Dispatch the tool call ID with TITLE to session s1."
   (agentel-session-dispatch
    `((sessionId . "s1")
-     (update . ((sessionUpdate . "tool_call") (toolCallId . ,id)
+     (update . ((sessionUpdate . "tool_call_update") (toolCallId . ,id)
                 (title . ,title) (status . "completed"))))))
 
 (defun agentel-focus-test-prompt (session text)

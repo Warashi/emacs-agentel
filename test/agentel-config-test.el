@@ -59,7 +59,7 @@
       (let ((session (agentel-session-create)))
         (agentel-session-register session "s1")
         (agentel-config--on-started
-         session '((configOptions . [((id . "model") (category . "model"))]))
+         session '((configOptions . [((configId . "model") (category . "model"))]))
          '(:model "opus"))
         (should (eq (agentel-session-state session) 'running))
         (funcall answer)
@@ -96,9 +96,9 @@
       (agentel-config--on-update
        session '((sessionUpdate . "config_option_update")
                  (configOptions
-                  . [((id . "fast") (name . "Fast mode") (currentValue . "off")
+                  . [((configId . "fast") (name . "Fast mode") (currentValue . "off")
                       (options . [((value . "off") (name . "Off"))]))
-                     ((id . "model") (name . "Model") (category . "model")
+                     ((configId . "model") (name . "Model") (category . "model")
                       (currentValue . "sonnet")
                       (options . [((value . "sonnet") (name . "Sonnet 5"))]))])))
       (should (equal (agentel-ui-view

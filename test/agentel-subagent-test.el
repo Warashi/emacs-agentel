@@ -458,7 +458,7 @@ They are shown WIDTH wide."
   (let* ((agentel-session--registry nil)
          (parent (agentel-session-create))
          (child (agentel-session-create :parent parent))
-         (update '((sessionUpdate . "tool_call") (toolCallId . "handback")
+         (update '((sessionUpdate . "tool_call_update") (toolCallId . "handback")
                    (name . "SubagentHandback") (title . "SubagentHandback")
                    (rawInput . ((message . "CHILD_RESUMED")))
                    (_meta . ((claudeCode . ((toolName . "SubagentHandback"))))))))

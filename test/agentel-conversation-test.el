@@ -50,7 +50,7 @@
 (ert-deftest agentel-conversation-finishes-a-message-when-something-follows ()
   (agentel-conversation-test-with-session
     (agentel-conversation-test-chunk "agent_message_chunk" "Let me look.")
-    (agentel-conversation-test-update '((sessionUpdate . "tool_call") (toolCallId . "t1")
+    (agentel-conversation-test-update '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
                                         (title . "Read")))
     (should (agentel-store-get (car (agentel-conversation-items session)) 'finished))))
 
@@ -71,7 +71,7 @@
 
 (ert-deftest agentel-conversation-keeps-one-item-per-tool-call ()
   (agentel-conversation-test-with-session
-    (agentel-conversation-test-update '((sessionUpdate . "tool_call") (toolCallId . "t1")
+    (agentel-conversation-test-update '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
                                         (title . "Read") (status . "pending")))
     (agentel-conversation-test-update '((sessionUpdate . "tool_call_update")
                                         (toolCallId . "t1")
@@ -94,7 +94,7 @@
 (ert-deftest agentel-conversation-tells-why-a-tool-is-called-and-its-output ()
   (agentel-conversation-test-with-session
     (agentel-conversation-test-update
-     '((sessionUpdate . "tool_call") (toolCallId . "t1") (title . "ls")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1") (title . "ls")
        (status . "in_progress") (rawInput . ((description . "List files")))
        (content . [((type . "content")
                     (content . ((type . "text") (text . "README.org"))))
@@ -134,12 +134,14 @@
 (ert-deftest agentel-conversation-replaces-the-plan ()
   (agentel-conversation-test-with-session
     (agentel-conversation-test-update
-     '((sessionUpdate . "plan")
-       (entries . [((content . "Write tests") (status . "in_progress"))])))
+     '((sessionUpdate . "plan_update")
+       (plan . ((planId . "todo") (type . "items")
+                (entries . [((content . "Write tests") (status . "in_progress"))])))))
     (agentel-conversation-test-update
-     '((sessionUpdate . "plan")
-       (entries . [((content . "Write tests") (status . "completed"))
-                   ((content . "Implement") (status . "pending"))])))
+     '((sessionUpdate . "plan_update")
+       (plan . ((planId . "todo") (type . "items")
+                (entries . [((content . "Write tests") (status . "completed"))
+                            ((content . "Implement") (status . "pending"))])))))
     (should (equal (agentel-conversation-test-items session)
                    '((plan (steps ((content . "Write tests") (status . done))
                                   ((content . "Implement") (status . pending)))))))))

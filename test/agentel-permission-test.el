@@ -50,8 +50,9 @@
     (agentel-permission--handle
      (agentel-session-connection session) 99
      `((sessionId . ,(agentel-session-id session))
-       (toolCall . ((title . "Approve Plan")
-                    (rawInput . ((plan . "# Plan\nAdd a greeting.")))))
+       (subject . ((type . "tool_call")
+                   (toolCall . ((title . "Approve Plan")
+                                (rawInput . ((plan . "# Plan\nAdd a greeting.")))))))
        (options . [((optionId . "exit-plan-default")
                     (name . "Yes, manually approve edits"))])))
     (should (string-match-p "# Plan\nAdd a greeting." (buffer-string)))
@@ -67,11 +68,12 @@
     (agentel-permission--handle
      (agentel-session-connection session) 99
      `((sessionId . ,(agentel-session-id session))
-       (toolCall . ((title . "Approve Plan")
-                    (rawInput . ((plan . "Raw plan")))
-                    (content . [((type . "content")
-                                 (content . ((type . "text")
-                                             (text . "Display plan"))))])))
+       (subject . ((type . "tool_call")
+                   (toolCall . ((title . "Approve Plan")
+                                (rawInput . ((plan . "Raw plan")))
+                                (content . [((type . "content")
+                                             (content . ((type . "text")
+                                                         (text . "Display plan"))))])))))
        (options . [((optionId . "reject") (name . "No"))])))
     (should (string-match-p "Display plan" (buffer-string)))
     (should-not (string-match-p "Raw plan" (buffer-string)))))
@@ -81,9 +83,10 @@
     (agentel-permission--handle
      (agentel-session-connection session) 99
      `((sessionId . ,(agentel-session-id session))
-       (toolCall . ((title . "Edit a")
-                    (content . [((type . "diff") (path . "/tmp/a")
-                                 (oldText . "x") (newText . "y"))])))
+       (subject . ((type . "tool_call")
+                   (toolCall . ((title . "Edit a")
+                                (content . [((type . "diff") (path . "/tmp/a")
+                                             (oldText . "x") (newText . "y"))])))))
        (options . [((optionId . "reject") (name . "No"))])))
     (goto-char (point-min))
     (search-forward "+y")

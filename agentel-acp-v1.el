@@ -77,7 +77,7 @@
   "Return the PARAMS of the request METHOD of the agent as version 2 has them."
   (if-let* (((equal method "session/request_permission"))
             (tool (alist-get 'toolCall params)))
-      (cons `(subject . ((toolCall . ,tool)))
+      (cons `(subject . ((type . "tool_call") (toolCall . ,tool)))
             (map-delete (copy-alist params) 'toolCall))
     params))
 

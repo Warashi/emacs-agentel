@@ -46,7 +46,7 @@ Version 2 tells terminals in updates of their own."
          (agentel-session-changed-functions nil)
          (session (agentel-session-create)))
     (agentel-async-task--on-update
-     session '((sessionUpdate . "tool_call") (toolCallId . "b1")
+     session '((sessionUpdate . "tool_call_update") (toolCallId . "b1")
                (title . "dev") (rawInput . ((run_in_background . t)))
                (_meta . ((terminal_info . ((terminal_id . "b1")))))))
     (dotimes (i 100)
@@ -82,7 +82,7 @@ Version 2 tells terminals in updates of their own."
          (agentel-session-changed-functions nil)
          (session (agentel-session-create)))
     (agentel-async-task--on-update
-     session '((sessionUpdate . "tool_call") (toolCallId . "b1")
+     session '((sessionUpdate . "tool_call_update") (toolCallId . "b1")
                (title . "dev") (rawInput . ((run_in_background . t)))
                (_meta . ((terminal_info . ((terminal_id . "b1")))))))
     (agentel-async-task--on-update
@@ -126,7 +126,7 @@ Version 2 tells terminals in updates of their own."
          (session (agentel-session-create)))
     (agentel-session-register session "session")
     (dolist (update
-             '(((sessionUpdate . "tool_call") (toolCallId . "bash")
+             '(((sessionUpdate . "tool_call_update") (toolCallId . "bash")
                 (title . "Terminal") (status . "pending")
                 (content . [((type . "terminal") (terminalId . "bash"))])
                 (_meta . ((terminal_info . ((terminal_id . "bash"))))))
@@ -152,7 +152,7 @@ Version 2 tells terminals in updates of their own."
          (session (agentel-session-create)))
     (agentel-session-register session "session")
     (dolist (update
-             '(((sessionUpdate . "tool_call") (toolCallId . "bash")
+             '(((sessionUpdate . "tool_call_update") (toolCallId . "bash")
                 (title . "Terminal") (status . "pending")
                 (content . [((type . "terminal") (terminalId . "bash"))])
                 (_meta . ((terminal_info . ((terminal_id . "bash"))))))

@@ -172,7 +172,6 @@ A chunk after a finished message starts another one."
 (defconst agentel-conversation--statuses
   '(("pending" . pending) ("in_progress" . running)
     ("completed" . done) ("failed" . failed)
-    ;; Only ACP version 2 tells these.
     ("cancelled" . cancelled) ("paused" . paused))
   "Statuses of tool calls and plan steps by their names in the protocol.")
 
@@ -226,16 +225,12 @@ ones, where only the changes are named."
     ("agent_message_chunk" (agentel-conversation--text-chunk session 'agent update))
     ("agent_thought_chunk" (agentel-conversation--text-chunk session 'thought update))
     ("user_message_chunk" (agentel-conversation--text-chunk session 'user update))
-    ((or "tool_call" "tool_call_update")
+    ("tool_call_update"
      (agentel-conversation-send session (cons 'tool (alist-get 'toolCallId update))
                                 'tool
                                 `(update ,(agentel-conversation--tool-fields update))))
-    ;; A plan replaces the previous one.
-    ("plan" (agentel-conversation-send session 'plan 'plan
-                                       `(show ,(agentel-conversation--plan-steps
-                                                (alist-get 'entries update)))))
-    ;; ACP version 2 tells each plan by its id, such as the todo list and
-    ;; the plan of the plan mode.
+    ;; Each plan is told by its id, such as the todo list and the plan of
+    ;; the plan mode, and replaces the previous one of that id.
     ("plan_update"
      (let-alist (alist-get 'plan update)
        (agentel-conversation-send session (cons 'plan .planId) 'plan

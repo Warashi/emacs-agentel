@@ -285,7 +285,7 @@ the session changes and the item tells otherwise."
     ("session_message"
      (when (agentel-session-parent session)
        (agentel-subagent--message session update)))
-    ((or "tool_call" "tool_call_update")
+    ("tool_call_update"
      (when (agentel-session-parent session)
        (agentel-subagent--note-activity session update)))))
 

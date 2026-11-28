@@ -55,7 +55,7 @@
 (defun agentel-copilot-subagent--withhold-p (session update)
   "Return non-nil if UPDATE of SESSION comes from a Copilot subagent."
   (pcase (alist-get 'sessionUpdate update)
-    ((or "tool_call" "tool_call_update")
+    ("tool_call_update"
      (or (agentel-copilot-subagent--agent-id update)
          (progn (agentel-copilot-subagent--track session update) nil)))
     ((or "agent_message_chunk" "agent_thought_chunk")

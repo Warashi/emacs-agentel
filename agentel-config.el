@@ -99,8 +99,7 @@ options, (select CATEGORY VALUE), (start-applying) and
      `(report
        ,(mapcar (lambda (option)
                   (let-alist option
-                    ;; ACP version 2 names the id `configId'.
-                    `((id . ,(or .configId .id)) (name . ,.name) (category . ,.category)
+                    `((id . ,.configId) (name . ,.name) (category . ,.category)
                       (value . ,.currentValue)
                       (choices . ,(mapcar (lambda (choice)
                                             (let-alist choice
