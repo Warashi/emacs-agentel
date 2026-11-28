@@ -37,6 +37,29 @@
         (should-not (assq 'fs received))
         (should-not (assq 'terminal received))))))
 
+(ert-deftest agentel-connection-advertises-what-shown-sessions-need-only-for-them ()
+  (let ((agentel-session--registry nil)
+        (agentel-connection-capability-functions nil)
+        (agentel-connection-shown-capability-functions
+         (list (lambda () '((session . ((promptSuggestions . nil))))))))
+    (dolist (case '((t . t) (nil . nil)))
+      (let* ((ready nil)
+             (command (agentel-test-mock-command))
+             (conn (agentel-connection-start
+                    :command (car command) :args (cdr command)
+                    :cwd temporary-file-directory
+                    :on-update (unless (car case) #'ignore)
+                    :on-ready (lambda (_c) (setq ready t)))))
+        (unwind-protect
+            (progn
+              (agentel-test-wait-until (lambda () ready))
+              (should (eq (cdr case)
+                          (and (assq 'session
+                                     (alist-get 'receivedCapabilities
+                                                (alist-get '_meta (agentel-connection-info conn))))
+                               t))))
+          (agentel-connection-shutdown conn))))))
+
 (ert-deftest agentel-connection-speaks-the-version-it-asks-for ()
   (let ((agentel-session--registry nil)
         (agentel-connection-capability-functions

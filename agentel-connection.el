@@ -23,6 +23,12 @@
 Each is called with no arguments and returns an alist that is merged
 into `clientCapabilities' of the initialize request.")
 
+(defvar agentel-connection-shown-capability-functions nil
+  "Functions returning client capability entries for shown sessions.
+They are like `agentel-connection-capability-functions', but left out
+for a connection whose sessions are not shown, which starts with
+:on-update, as what they ask for only serves the user.")
+
 (defvar agentel-connection-request-handlers nil
   "Alist of ACP method name to the function handling that request.
 The function is called with the connection, the request id and the
@@ -74,10 +80,12 @@ params, for example to withdraw a question on `$/cancel_request'.")
     (vconcat (delete-dups (append (append left nil) (append right nil)))))
    (t (error "Conflicting client capability %s: %S and %S" key left right))))
 
-(defun agentel-connection--capabilities ()
-  "Return the merged client capabilities declared by the loaded features."
+(defun agentel-connection--capabilities (shown)
+  "Return the merged client capabilities declared by the loaded features.
+SHOWN adds those for a connection whose sessions are shown."
   (let (merged)
-    (dolist (feature agentel-connection-capability-functions)
+    (dolist (feature (append agentel-connection-capability-functions
+                             (and shown agentel-connection-shown-capability-functions)))
       (dolist (entry (funcall feature))
         (if-let* ((existing (assq (car entry) merged)))
             (setcdr existing
@@ -128,10 +136,11 @@ params, for example to withdraw a question on `$/cancel_request'.")
   "Return the ACP version CONNECTION speaks, or nil before initialize."
   (alist-get 'protocolVersion (agentel-connection-info connection)))
 
-(defun agentel-connection--initialize-params (version)
-  "Return the params of the initialize request for ACP VERSION."
+(defun agentel-connection--initialize-params (version shown)
+  "Return the params of the initialize request for ACP VERSION.
+SHOWN is non-nil for a connection whose sessions are shown."
   (let ((info `((name . "agentel") (version . ,(agentel-connection--version))))
-        (capabilities (agentel-connection--capabilities)))
+        (capabilities (agentel-connection--capabilities shown)))
     (if (= version 2)
         `((protocolVersion . 2) (info . ,info) (capabilities . ,capabilities))
       `((protocolVersion . ,version)
@@ -179,7 +188,7 @@ Return the connection."
       (condition-case err
           (agentel-connection-request
            connection "initialize"
-           (agentel-connection--initialize-params protocol-version)
+           (agentel-connection--initialize-params protocol-version (not on-update))
            :on-success
            (lambda (result)
              (let ((version (alist-get 'protocolVersion result)))

@@ -41,7 +41,7 @@ after it."
   (when agentel-suggestion-enabled
     `((session . ((promptSuggestions . ,(make-hash-table)))))))
 
-(add-hook 'agentel-connection-capability-functions #'agentel-suggestion--capabilities)
+(add-hook 'agentel-connection-shown-capability-functions #'agentel-suggestion--capabilities)
 
 (defun agentel-suggestion--update (message _data)
   "Return the data of the suggestion of a session changed by MESSAGE.
