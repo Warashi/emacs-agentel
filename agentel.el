@@ -50,6 +50,7 @@
 (require 'agentel-focus)
 (require 'agentel-notify)
 (require 'agentel-sleep)
+(require 'agentel-dump)
 
 (defcustom agentel-agents
   '((claude "claude-agent-acp")

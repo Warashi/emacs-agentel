@@ -386,6 +386,12 @@ without the real agent, add it to =agentel-agents=:
 (agentel-start :agent 'mock)
 #+end_src
 
+To see what the real agent says, set =agentel-dump-directory=.  Each
+agent process started after that appends what goes each way to a file
+of its own there, one JSON object per line with the =time=, the
+=direction= (=client= or =agent=) and the =message= as sent.  The
+files hold prompts and file contents as they are.
+
 The mock reacts to words in the prompt: =tool=, =permission=, =ask=,
 =subagent=, =background=, =async=, =markdown=, =slow=, =fail= and,
 with ACP version 2, =workflow=.  It speaks the version asked for, so
