@@ -28,6 +28,11 @@
 (require 'map)
 (require 'agentel-connection)
 (require 'agentel-diff)
+;; Features of version 1 alone, which go with it.  Copilot CLI speaks
+;; version 1 only.
+(require 'agentel-unprompted)
+(require 'agentel-async-task)
+(require 'agentel-copilot-subagent)
 
 (defun agentel-acp-v1--request (_connection method params)
   "Return (METHOD . PARAMS) of version 2 as version 1 sends them."
