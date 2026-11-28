@@ -33,5 +33,56 @@
   (should (equal (agentel-acp-v1--request nil "session/prompt" '((sessionId . "s1")))
                  '("session/prompt" (sessionId . "s1")))))
 
+(defun agentel-acp-v1-test-update (update)
+  "Return the version 2 update for the version 1 UPDATE of session s1."
+  (pcase (agentel-acp-v1--update nil `((sessionId . "s1") (update . ,update)))
+    (`(,params) (should (equal (alist-get 'sessionId params) "s1"))
+     (alist-get 'update params))
+    (other (ert-fail (format "Expected one update, got %S" other)))))
+
+(ert-deftest agentel-acp-v1-config-options-are-named-by-config-id ()
+  (should (equal (agentel-acp-v1--result
+                  nil "session/new" nil
+                  '((sessionId . "s1")
+                    (configOptions . [((id . "model") (category . "model"))])))
+                 '((configOptions . [((configId . "model") (category . "model"))])
+                   (sessionId . "s1"))))
+  (should (equal (agentel-acp-v1-test-update
+                  '((sessionUpdate . "config_option_update")
+                    (configOptions . [((id . "mode") (currentValue . "plan"))])))
+                 '((sessionUpdate . "config_option_update")
+                   (configOptions . [((configId . "mode") (currentValue . "plan"))])))))
+
+(ert-deftest agentel-acp-v1-leaves-results-without-config-options-as-they-are ()
+  (should (equal (agentel-acp-v1--result nil "session/prompt" nil
+                                         '((stopReason . "end_turn")))
+                 '((stopReason . "end_turn"))))
+  (should-not (agentel-acp-v1--result nil "session/cancel" nil nil)))
+
+(ert-deftest agentel-acp-v1-tool-call-starts-with-its-first-update ()
+  (should (equal (agentel-acp-v1-test-update
+                  '((sessionUpdate . "tool_call") (toolCallId . "t1") (title . "Read")))
+                 '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
+                   (title . "Read")))))
+
+(ert-deftest agentel-acp-v1-plan-is-the-one-plan-of-the-session ()
+  (should (equal (agentel-acp-v1-test-update
+                  '((sessionUpdate . "plan")
+                    (entries . [((content . "Ship") (status . "pending"))])))
+                 '((sessionUpdate . "plan_update")
+                   (plan . ((planId . "plan") (type . "items")
+                            (entries . [((content . "Ship") (status . "pending"))])))))))
+
+(ert-deftest agentel-acp-v1-permission-names-its-tool-call-as-the-subject ()
+  (should (equal (agentel-acp-v1--agent-request
+                  nil "session/request_permission"
+                  '((sessionId . "s1") (toolCall . ((toolCallId . "t1")))
+                    (options . [])))
+                 '((subject . ((toolCall . ((toolCallId . "t1")))))
+                   (sessionId . "s1") (options . []))))
+  (should (equal (agentel-acp-v1--agent-request
+                  nil "session/elicitation" '((sessionId . "s1")))
+                 '((sessionId . "s1")))))
+
 (provide 'agentel-acp-v1-test)
 ;;; agentel-acp-v1-test.el ends here

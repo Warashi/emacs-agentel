@@ -26,10 +26,19 @@
   "Return the Copilot subagent that sent UPDATE, or nil."
   (alist-get 'agentId (alist-get 'github.com/copilot (alist-get '_meta update))))
 
-(defun agentel-copilot-subagent--task-p (update)
-  "Return non-nil if UPDATE starts a subagent that the session waits for."
+(defun agentel-copilot-subagent--first-p (session update)
+  "Return non-nil if UPDATE of SESSION is the first of its tool call."
+  (let ((seen (or (agentel-session-data session 'copilot-tools)
+                  (setf (agentel-session-data session 'copilot-tools)
+                        (make-hash-table :test 'equal))))
+        (id (alist-get 'toolCallId update)))
+    (unless (gethash id seen)
+      (puthash id t seen))))
+
+(defun agentel-copilot-subagent--task-p (session update)
+  "Return non-nil if UPDATE of SESSION starts a subagent that it waits for."
   (let ((input (alist-get 'rawInput update)))
-    (and (equal (alist-get 'sessionUpdate update) "tool_call")
+    (and (agentel-copilot-subagent--first-p session update)
          (alist-get 'agent_type input)
          (not (equal (alist-get 'mode input) "background")))))
 
@@ -37,7 +46,7 @@
   "Keep the tasks of SESSION that run in the foreground in step with UPDATE."
   (let ((id (alist-get 'toolCallId update))
         (tasks (agentel-session-data session 'copilot-tasks)))
-    (cond ((agentel-copilot-subagent--task-p update)
+    (cond ((agentel-copilot-subagent--task-p session update)
            (setf (agentel-session-data session 'copilot-tasks) (cons id tasks)))
           ((and (member id tasks)
                 (member (alist-get 'status update) '("completed" "failed")))

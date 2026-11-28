@@ -13,6 +13,11 @@
 ;; info and capabilities `clientInfo' and `clientCapabilities',
 ;; `session/resume' becomes `session/load', which always replays the
 ;; history, and the value of a config option goes without its type.
+;;
+;; What comes from the agent is turned into version 2: config options
+;; are named by `configId', a tool call starts with `tool_call_update',
+;; a plan is the one plan of `plan_update', and a permission request
+;; names its tool call as its subject.
 
 ;;; Code:
 
@@ -33,8 +38,54 @@
     ("session/set_config_option" (cons method (map-delete (copy-alist params) 'type)))
     (_ (cons method params))))
 
+(defun agentel-acp-v1--config-options (options)
+  "Return the config OPTIONS of version 1 with the ids of version 2."
+  (vconcat (mapcar (lambda (option)
+                     (cons (cons 'configId (alist-get 'id option))
+                           (map-delete (copy-alist option) 'id)))
+                   options)))
+
+(defun agentel-acp-v1--result (_connection _method _params result)
+  "Return RESULT of version 1 as version 2 gives it."
+  (if-let* ((options (and (listp result) (alist-get 'configOptions result))))
+      (cons (cons 'configOptions (agentel-acp-v1--config-options options))
+            (map-delete (copy-alist result) 'configOptions))
+    result))
+
+(defun agentel-acp-v1--session-update (update)
+  "Return the `session/update' UPDATE of version 1 as version 2 tells it."
+  (pcase (alist-get 'sessionUpdate update)
+    ;; Version 2 starts a tool call with its first update.
+    ("tool_call" (cons '(sessionUpdate . "tool_call_update")
+                       (map-delete (copy-alist update) 'sessionUpdate)))
+    ;; A plan replaces the previous one, as one plan of version 2 does.
+    ("plan" `((sessionUpdate . "plan_update")
+              (plan . ((planId . "plan") (type . "items")
+                       (entries . ,(alist-get 'entries update))))))
+    ("config_option_update"
+     `((sessionUpdate . "config_option_update")
+       (configOptions . ,(agentel-acp-v1--config-options
+                          (alist-get 'configOptions update)))))
+    (_ update)))
+
+(defun agentel-acp-v1--update (_connection params)
+  "Return the list of `session/update' PARAMS of version 2 for PARAMS."
+  (list (cons (cons 'update (agentel-acp-v1--session-update (alist-get 'update params)))
+              (map-delete (copy-alist params) 'update))))
+
+(defun agentel-acp-v1--agent-request (_connection method params)
+  "Return the PARAMS of the request METHOD of the agent as version 2 has them."
+  (if-let* (((equal method "session/request_permission"))
+            (tool (alist-get 'toolCall params)))
+      (cons `(subject . ((toolCall . ,tool)))
+            (map-delete (copy-alist params) 'toolCall))
+    params))
+
 (setf (alist-get 1 agentel-connection-translators)
-      (list :request #'agentel-acp-v1--request))
+      (list :request #'agentel-acp-v1--request
+            :result #'agentel-acp-v1--result
+            :update #'agentel-acp-v1--update
+            :agent-request #'agentel-acp-v1--agent-request))
 
 (provide 'agentel-acp-v1)
 ;;; agentel-acp-v1.el ends here

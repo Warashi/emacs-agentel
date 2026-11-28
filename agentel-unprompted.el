@@ -19,9 +19,19 @@
 
 (defconst agentel-unprompted--work
   '("agent_message_chunk" "agent_thought_chunk" "tool_call")
-  "Updates that tell the agent works.
-Updates of tool calls also tell of background commands, which run
-without a turn.")
+  "Updates that tell the agent works.")
+
+(defun agentel-unprompted--starts-tool-p (session update)
+  "Return non-nil if UPDATE of SESSION is the first of its tool call.
+Later updates of tool calls also tell of background commands, which run
+without a turn."
+  (when (equal (alist-get 'sessionUpdate update) "tool_call_update")
+    (let ((seen (or (agentel-session-data session 'unprompted-tools)
+                    (setf (agentel-session-data session 'unprompted-tools)
+                          (make-hash-table :test 'equal))))
+          (id (alist-get 'toolCallId update)))
+      (unless (gethash id seen)
+        (puthash id t seen)))))
 
 (defun agentel-unprompted--running-p (session)
   "Return non-nil while SESSION is in a turn the agent started itself."
@@ -39,7 +49,8 @@ without a turn.")
            (when (agentel-unprompted--running-p session)
              (agentel-unprompted--set session nil)
              (agentel-conversation-finish-message session)))
-          ((and (member kind agentel-unprompted--work)
+          ((and (or (member kind agentel-unprompted--work)
+                    (agentel-unprompted--starts-tool-p session update))
                 (not (agentel-session-parent session))
                 (not (agentel-session-in-turn session))
                 (not (agentel-session-loading session)))
