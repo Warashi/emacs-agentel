@@ -8,7 +8,7 @@
 ;; The /resume command lists the earlier sessions of the working
 ;; directory with `session/list' and opens the chosen one in place of
 ;; the session /resume was run in, replaying its history with
-;; `session/load', or with `session/resume' in ACP version 2.  As
+;; `session/resume'.  As
 ;; /clear does, it closes the old buffer and its agent and takes over
 ;; their settings, buffer name and windows.  The agent does not offer /resume itself because
 ;; its own picker is terminal only.

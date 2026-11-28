@@ -26,7 +26,7 @@
 (defvar agentel-connection-capability-functions nil
   "Functions returning client capability entries to advertise.
 Each is called with no arguments and returns an alist that is merged
-into `clientCapabilities' of the initialize request.")
+into `capabilities' of the initialize request.")
 
 (defvar agentel-connection-shown-capability-functions nil
   "Functions returning client capability entries for shown sessions.
@@ -181,13 +181,9 @@ sent in it."
 (defun agentel-connection--initialize-params (version shown)
   "Return the params of the initialize request for ACP VERSION.
 SHOWN is non-nil for a connection whose sessions are shown."
-  (let ((info `((name . "agentel") (version . ,(agentel-connection--version))))
-        (capabilities (agentel-connection--capabilities shown)))
-    (if (= version 2)
-        `((protocolVersion . 2) (info . ,info) (capabilities . ,capabilities))
-      `((protocolVersion . ,version)
-        (clientInfo . ,info)
-        (clientCapabilities . ,capabilities)))))
+  `((protocolVersion . ,version)
+    (info . ((name . "agentel") (version . ,(agentel-connection--version))))
+    (capabilities . ,(agentel-connection--capabilities shown))))
 
 (cl-defun agentel-connection-start (&key command args env cwd (protocol-version 1)
                                          on-ready on-failure on-update)

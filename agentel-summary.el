@@ -185,7 +185,7 @@ not called once the returned connection was shut down."
                (if-let* ((option (agentel-summary--model-option result)))
                    (agentel-connection-request
                     connection "session/set_config_option"
-                    (agentel-config-set-params connection session-id option model)
+                    (agentel-config-set-params session-id option model)
                     :on-success (lambda (_result) (funcall prompt))
                     :on-failure fail)
                  (funcall finish nil)))

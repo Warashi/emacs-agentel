@@ -129,7 +129,7 @@ OPTIONS are keyword arguments of `agentel-start' with :cwd and :agent."
 (defvar agentel-session-started-functions nil
   "Abnormal hook run once the agent created or loaded a session.
 Each function is called with the session, the result of
-`session/new', `session/load' or `session/resume', and the keyword
+`session/new' or `session/resume', and the keyword
 arguments given to `agentel-start'.")
 
 (defvar agentel-session-restart-options-functions nil
@@ -190,14 +190,10 @@ and its buffer takes over the name and windows of SESSION's buffer."
       (agentel-session-register session session-id)
       (agentel-session-send session '(start-loading))
       (push (cons 'sessionId session-id) params)
-      ;; ACP version 2 resumes a session, and replays its history only
-      ;; when asked to.
-      (when (eql (agentel-connection-version connection) 2)
-        (push '(replayFrom . ((type . "start"))) params)))
+      ;; The agent replays the history only when asked to.
+      (push '(replayFrom . ((type . "start"))) params))
     (agentel-connection-request
-     connection (cond ((not session-id) "session/new")
-                      ((eql (agentel-connection-version connection) 2) "session/resume")
-                      (t "session/load"))
+     connection (if session-id "session/resume" "session/new")
      params
      :on-success
      (lambda (result)
