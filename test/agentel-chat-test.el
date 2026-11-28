@@ -297,6 +297,24 @@
     (should (= (string-width (agentel-ui-view tool :width 20 :collapsed t)) 20))
     (should (= (string-width (agentel-ui-view tool :width 30 :collapsed t)) 30))))
 
+(ert-deftest agentel-chat-shows-the-end-of-the-output-of-a-folded-running-tool ()
+  (let ((agentel-chat-running-output-lines 2)
+        (tool (agentel-store-model--make
+               :type 'tool
+               :data '((title . "make") (status . running)
+                       (output . "one\ntwo\nthree\n")))))
+    (should (equal (substring-no-properties
+                    (agentel-ui-view tool :width 80 :collapsed t))
+                   "▸ ⟳ make\n    two\n    three"))))
+
+(ert-deftest agentel-chat-folds-the-output-of-a-tool-that-ended ()
+  (let ((tool (agentel-store-model--make
+               :type 'tool
+               :data '((title . "make") (status . done) (output . "built")))))
+    (should (equal (substring-no-properties
+                    (agentel-ui-view tool :width 80 :collapsed t))
+                   "▸ ✓ make"))))
+
 (ert-deftest agentel-chat-fits-a-folded-thought-in-the-width-it-is-shown-in ()
   (let ((thought (agentel-store-model--make
                   :type 'thought :data `((text . ,(make-string 100 ?h))))))

@@ -306,11 +306,24 @@ of a start that failed is never folded, since its lines tell why."
   "Return TEXT with every line indented."
   (replace-regexp-in-string "^" "    " text))
 
+(defcustom agentel-chat-running-output-lines 5
+  "Number of the last lines of output a folded running tool call shows."
+  :type 'natnum
+  :group 'agentel)
+
+(defun agentel-chat--body (text)
+  "Return TEXT as the body under the header of an entry."
+  (let ((text (agentel-chat--indent (string-trim-right text))))
+    ;; Appended, so the faces of a diff in the output stay on top.
+    (add-face-text-property 0 (length text) 'agentel-chat-tool-body-face t text)
+    text))
+
 (defun agentel-chat--render-tool (entry options)
   "Render the tool call ENTRY, folded when OPTIONS say so.
 The header is one line in the :width of OPTIONS, led by why the tool
 is called when the agent tells it; a title cut short there shows in
-full on top of the output."
+full on top of the output.  A folded tool call that runs shows the
+last `agentel-chat-running-output-lines' lines of its output."
   (let* ((status (agentel-store-get entry 'status))
          (collapsed (plist-get options :collapsed))
          (icon (or (alist-get status agentel-chat--status-icons) "…"))
@@ -333,12 +346,17 @@ full on top of the output."
                                      (collapsed "▸ ")
                                      (t "▾ ")))))
     (propertize
-     (if (or (not foldable) collapsed)
-         header
-       (let ((text (agentel-chat--indent (string-trim-right body))))
-         ;; Appended, so the faces of a diff in the output stay on top.
-         (add-face-text-property 0 (length text) 'agentel-chat-tool-body-face t text)
-         (concat header "\n" text)))
+     (cond
+      ((not foldable) header)
+      ((not collapsed) (concat header "\n" (agentel-chat--body body)))
+      ((and (eq status 'running) (> agentel-chat-running-output-lines 0)
+            (not (string-blank-p output)))
+       (concat header "\n"
+               (agentel-chat--body
+                (string-join (last (split-string (string-trim-right output) "\n")
+                                   agentel-chat-running-output-lines)
+                             "\n"))))
+      (t header))
      'keymap agentel-chat-entry-map)))
 
 (agentel-ui-define-view 'tool #'agentel-chat--render-tool :collapsed t)
