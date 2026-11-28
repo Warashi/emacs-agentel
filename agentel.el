@@ -51,6 +51,7 @@
 (require 'agentel-notify)
 (require 'agentel-sleep)
 (require 'agentel-dump)
+(require 'agentel-suggestion)
 
 (defcustom agentel-agents
   '((claude "claude-agent-acp")

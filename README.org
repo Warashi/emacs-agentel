@@ -285,6 +285,15 @@ calls are refused.  Sessions are summed up one at a time in the order
 of the list.  A summary stays while the session is only looked at and
 goes once its state or conversation changes, as when it is answered.
 
+** Suggestions of the next prompt
+
+With =agentel-suggestion-enabled= set, claude-agent-acp 0.109.0 or
+later predicts the prompt you send next at the end of each turn.  The
+suggestion shows dimmed in the empty input; =TAB= takes it, and typing
+or sending a prompt hides it.  Each prediction is a request of its own
+to the model, so it is off by default.  It applies to agents started
+after the change.
+
 * Design
 
 Each feature is one file that hooks into the session registry

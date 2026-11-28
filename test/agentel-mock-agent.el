@@ -35,7 +35,9 @@
 ;;
 ;; Anything else is echoed back.  The initialize response carries the
 ;; client capabilities it received under `_meta.receivedCapabilities'
-;; so tests can inspect them.
+;; so tests can inspect them.  A client that advertises
+;; `session.promptSuggestions' gets "Run the tests" suggested after each
+;; turn, withdrawn when the next prompt arrives.
 ;;
 ;; With `agentel-mock-flavor' set to copilot before loading, the session
 ;; config options take the shape of Copilot CLI 1.0.88 (`copilot --acp'),
@@ -68,6 +70,8 @@
   "(SESSION-ID . TASK-ID) of the background command still running.")
 (defvar agentel-mock--asking nil
   "Id of the request to the client that a cancel withdraws.")
+(defvar agentel-mock--suggested nil
+  "Non-nil when the client holds a suggestion of the next prompt.")
 (defvar agentel-mock--counter 0)
 (defconst agentel-mock--markdown
   "## Plan\n\nI will **change** `agentel-chat.el` and *then* test it:\n\n* write a test\n* run [make](https://www.gnu.org/software/make/)\n* ~~skip the docs~~ read https://www.gnu.org/software/emacs/manual/ first\n\n| File | Change |\n|---|---|\n| `agentel-chat.el` | greet |\n| `test/agentel-chat-test.el` | test the greeting |\n\n```emacs-lisp\n(defun agentel-hello ()\n  \"Say hello.\"\n  (message \"hello\"))\n```\n"
@@ -283,7 +287,23 @@ the session becoming idle."
   (if (= agentel-mock--version 2)
       (agentel-mock--state session-id "idle"
                            `(stopReason . ,(or stop-reason "end_turn")))
-    (agentel-mock--respond id `((stopReason . ,(or stop-reason "end_turn"))))))
+    (agentel-mock--respond id `((stopReason . ,(or stop-reason "end_turn")))))
+  (when (agentel-mock--suggestions-p)
+    (agentel-mock--suggest session-id "Run the tests")))
+
+(defun agentel-mock--suggestions-p ()
+  "Return non-nil if the client takes suggestions of the next prompt."
+  (assq 'promptSuggestions (alist-get 'session agentel-mock--client-capabilities)))
+
+(defun agentel-mock--suggest (session-id text)
+  "Suggest TEXT as the next prompt of SESSION-ID, or withdraw it when nil.
+Like claude-agent-acp 0.109.0 on, after the end of the turn."
+  (setq agentel-mock--suggested text)
+  (agentel-mock--update
+   session-id `((sessionUpdate . "prompt_suggestions_update")
+                (suggestions . ,(if text
+                                    `[((prompt . [((type . "text") (text . ,text))]))]
+                                  [])))))
 
 (defun agentel-mock--fail (id session-id code message)
   "Fail prompt ID of SESSION-ID with CODE and MESSAGE."
@@ -633,6 +653,9 @@ Like claude-agent-acp 0.107.1 on, a line feed goes with a carriage return."
       (setq agentel-mock--async nil))
     (when agentel-mock--workflow
       (agentel-mock--workflow-end))
+    ;; A prompt spends the suggestion the client holds.
+    (when agentel-mock--suggested
+      (agentel-mock--suggest session-id nil))
     (when (= agentel-mock--version 2)
       (agentel-mock--respond id `((messageId . ,(format "msg-%d" (cl-incf agentel-mock--counter)))))
       (agentel-mock--state session-id "running"))
