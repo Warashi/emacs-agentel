@@ -63,8 +63,10 @@ version 2 does, by the session becoming idle."
     (agentel-connection-deliver
      connection
      `((sessionId . ,(alist-get 'sessionId params))
+       ;; An idle state without a stop reason would not end the turn,
+       ;; which the answer does.
        (update . ((sessionUpdate . "state_update") (state . "idle")
-                  (stopReason . ,(alist-get 'stopReason result)))))))
+                  (stopReason . ,(or (alist-get 'stopReason result) "end_turn")))))))
   (if-let* ((options (and (listp result) (alist-get 'configOptions result))))
       (cons (cons 'configOptions (agentel-acp-v1--config-options options))
             (map-delete (copy-alist result) 'configOptions))

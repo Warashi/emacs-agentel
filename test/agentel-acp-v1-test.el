@@ -66,6 +66,14 @@
                            (update . ((sessionUpdate . "state_update") (state . "idle")
                                       (stopReason . "cancelled")))))))))
 
+(ert-deftest agentel-acp-v1-answer-without-a-stop-reason-ends-the-turn ()
+  (let (delivered)
+    (cl-letf (((symbol-function 'agentel-connection-deliver)
+               (lambda (_connection params) (push params delivered))))
+      (agentel-acp-v1--result 'conn "session/prompt" '((sessionId . "s1")) nil))
+    (should (equal (alist-get 'stopReason (alist-get 'update (car delivered)))
+                   "end_turn"))))
+
 (ert-deftest agentel-acp-v1-drops-the-states-the-agent-tells ()
   (should-not (agentel-acp-v1--update
                nil '((sessionId . "s1")
