@@ -308,8 +308,10 @@ connection hands what it sends and receives: it turns the requests of
 version 2 into version 1 and what the agent tells into version 2, as
 by telling the answer to a prompt as the idle state of the session.
 It also loads the features that serve version 1 alone, such as the
-subagents of Copilot CLI, so deleting it, its =require= and the tests
-of these drops version 1.
+subagents of Copilot CLI.  Dropping version 1 deletes it, its
+=require=, these features and their tests, and makes version 2 the
+version agents are spoken to by default, with the tests that speak
+version 1 by that default.
 
 State is written in the way of Elm.  A type of model defines how a
 message changes its data (=agentel-store-define=), and a store keeps
