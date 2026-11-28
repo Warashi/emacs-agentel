@@ -44,8 +44,8 @@
 ;;
 ;; With `agentel-mock-flavor' set to copilot before loading, the session
 ;; config options take the shape of Copilot CLI 1.0.88 (`copilot --acp'),
-;; and subagent runs a task tool call in the session like Copilot CLI,
-;; in the background when the prompt also says background.
+;; and subagent runs a task tool call in the session like Copilot CLI
+;; 1.0.117, in the background when the prompt also says background.
 
 ;;; Code:
 
@@ -124,13 +124,15 @@ Version 2 has no `tool_call', whose first `tool_call_update' makes it."
     (agentel-mock--send `((jsonrpc . "2.0") (id . ,id) (method . ,method)
                           (params . ,params)))))
 
-(defun agentel-mock--say (session-id text &optional kind)
+(defun agentel-mock--say (session-id text &optional kind meta)
   "Stream TEXT to SESSION-ID in word sized chunks.
-KIND is the session update name and defaults to an agent message."
+KIND is the session update name and defaults to an agent message.
+META is the `_meta' of each chunk, if any."
   (dolist (chunk (split-string text "\\b" t))
     (agentel-mock--update
      session-id `((sessionUpdate . ,(or kind "agent_message_chunk"))
-                  (content . ((type . "text") (text . ,chunk)))))))
+                  (content . ((type . "text") (text . ,chunk)))
+                  ,@(when meta `((_meta . ,meta)))))))
 
 (defun agentel-mock--claude-config-options (state)
   "Return the configOptions of session STATE as claude-agent-acp does."
@@ -479,9 +481,9 @@ Like claude-agent-acp 0.109.0 on, after the end of the turn."
 
 (defun agentel-mock--copilot-subagent (id session-id background)
   "Run a subagent under SESSION-ID the way Copilot CLI does, then end prompt ID.
-The subagent runs as a task tool call of the session and its reply
-comes as unmarked agent message chunks.  With BACKGROUND the task ends
-as soon as the subagent starts and the session goes on meanwhile."
+The subagent runs as a task tool call of the session, and its tool
+calls, thoughts and reply carry its agentId.  With BACKGROUND the task
+ends as soon as the subagent starts and the session goes on meanwhile."
   (let ((task (format "toolu_task_%d" (cl-incf agentel-mock--counter)))
         (tool (format "call_%d" (cl-incf agentel-mock--counter)))
         (meta '((github.com/copilot . ((agentId . "agent-1"))))))
@@ -500,7 +502,7 @@ as soon as the subagent starts and the session goes on meanwhile."
                     (status . "completed")
                     (content . [((type . "content")
                                  (content . ((type . "text")
-                                             (text . "Agent started in background."))))])))
+                                             (text . "Agent started in background with agent_id: agent-1. You'll be notified when it completes."))))])))
       (agentel-mock--say session-id "Waiting for it."))
     (agentel-mock--update
      session-id `((sessionUpdate . "tool_call") (toolCallId . ,tool)
@@ -510,8 +512,8 @@ as soon as the subagent starts and the session goes on meanwhile."
     (agentel-mock--update
      session-id `((sessionUpdate . "tool_call_update") (toolCallId . ,tool)
                   (status . "completed") (_meta . ,meta)))
-    (agentel-mock--say session-id "Summarizing the files." "agent_thought_chunk")
-    (agentel-mock--say session-id "The repository has a README.")
+    (agentel-mock--say session-id "Summarizing the files." "agent_thought_chunk" meta)
+    (agentel-mock--say session-id "The repository has a README." nil meta)
     (unless background
       (agentel-mock--update
        session-id `((sessionUpdate . "tool_call_update") (toolCallId . ,task)

@@ -39,12 +39,12 @@ capability and uses the subagents RFD notifications of
 =claude-agent-acp= 0.93.0.  It does not advertise JetBrains AIR.
 
 [[https://docs.github.com/copilot/how-tos/copilot-cli][Copilot CLI]] (=copilot --acp=) runs too, with the same model, effort
-and mode options.  A subagent of Copilot CLI shows in the transcript of
-the parent as one tool call, whose content is the reply of the
-subagent; what the subagent does meanwhile is left out.  Copilot CLI
-does not mark the replies and thoughts of a subagent started in the
-background, so those still mix with the parent's, as do the replies of
-all subagents in a conversation loaded again with =/resume=.
+and mode options.  A subagent of Copilot CLI, in the foreground or the
+background, gets a buffer of its own as one of claude-agent-acp does;
+the parent shows its task tool call, whose content is the reply of a
+subagent it waited for.  This relies on Copilot CLI marking the
+messages, thoughts and tool calls of a subagent with its agentId, as
+1.0.117 does.  The subagent stays idle in the parent while it works.
 
 * Usage
 

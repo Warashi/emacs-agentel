@@ -1,4 +1,4 @@
-;;; agentel-copilot-subagent.el --- Keep Copilot subagents out of the parent  -*- lexical-binding: t; -*-
+;;; agentel-copilot-subagent.el --- Copilot subagents in their own buffers  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2026 Shinnosuke Sawada-Dazai
 ;; SPDX-License-Identifier: GPL-3.0-or-later
@@ -6,73 +6,40 @@
 ;;; Commentary:
 
 ;; Copilot CLI runs a subagent as a task tool call of the session and
-;; streams what the subagent does into the same session.  This file
-;; withholds that output, so the parent's transcript shows the task as
-;; one tool call whose content is the reply of the subagent.
+;; streams what the subagent does into the same session.  Its tool
+;; calls, thoughts and reply carry `_meta."github.com/copilot".agentId',
+;; which the updates of the session itself lack, in the foreground and
+;; in the background alike.
 ;;
-;; The tool calls of a subagent carry `_meta."github.com/copilot".agentId',
-;; which the calls of the session itself lack.  Its reply and thoughts
-;; come as message and thought chunks without any mark, but while a
-;; task runs in the foreground the session waits for it, so every chunk
-;; until the task ends is the subagent's.  A task started in the
-;; background ends at once and the session goes on speaking, so the
-;; chunks of such a subagent still show up in the parent.
+;; This file announces each agentId to the parent as a subagent of
+;; `agentel-subagent' and hands the updates carrying it to that child,
+;; so the subagent gets a buffer of its own and stays out of the parent.
+;; The parent's task tool call still holds the reply of a subagent it
+;; waited for.
 
 ;;; Code:
 
 (require 'agentel-session)
+(require 'agentel-subagent)
 
 (defun agentel-copilot-subagent--agent-id (update)
   "Return the Copilot subagent that sent UPDATE, or nil."
   (alist-get 'agentId (alist-get 'github.com/copilot (alist-get '_meta update))))
 
-(defun agentel-copilot-subagent--first-p (session update)
-  "Return non-nil if UPDATE of SESSION is the first of its tool call."
-  (let ((seen (or (agentel-session-data session 'copilot-tools)
-                  (setf (agentel-session-data session 'copilot-tools)
-                        (make-hash-table :test 'equal))))
-        (id (alist-get 'toolCallId update)))
-    (unless (gethash id seen)
-      (puthash id t seen))))
-
-(defun agentel-copilot-subagent--task-p (session update)
-  "Return non-nil if UPDATE of SESSION starts a subagent that it waits for."
-  (let ((input (alist-get 'rawInput update)))
-    (and (agentel-copilot-subagent--first-p session update)
-         (alist-get 'agent_type input)
-         (not (equal (alist-get 'mode input) "background")))))
-
-(defun agentel-copilot-subagent--track (session update)
-  "Keep the tasks of SESSION that run in the foreground in step with UPDATE."
-  (let ((id (alist-get 'toolCallId update))
-        (tasks (agentel-session-data session 'copilot-tasks)))
-    (cond ((agentel-copilot-subagent--task-p session update)
-           (setf (agentel-session-data session 'copilot-tasks) (cons id tasks)))
-          ((and (member id tasks)
-                (member (alist-get 'status update) '("completed" "failed")))
-           (setf (agentel-session-data session 'copilot-tasks) (delete id tasks))))))
-
 (defun agentel-copilot-subagent--withhold-p (session update)
-  "Return non-nil if UPDATE of SESSION comes from a Copilot subagent."
-  (pcase (alist-get 'sessionUpdate update)
-    ("tool_call_update"
-     (or (agentel-copilot-subagent--agent-id update)
-         (progn (agentel-copilot-subagent--track session update) nil)))
-    ((or "agent_message_chunk" "agent_thought_chunk")
-     (agentel-session-data session 'copilot-tasks))))
-
-(defun agentel-copilot-subagent--on-changed (session)
-  "Forget the tasks of SESSION when a turn of it starts or ends.
-Tasks replayed while an earlier session loads are outside any turn, so
-they are kept until the next turn starts."
-  (let ((in-turn (agentel-session-in-turn session)))
-    (unless (eq in-turn (agentel-session-data session 'copilot-in-turn))
-      (setf (agentel-session-data session 'copilot-in-turn) in-turn)
-      (when (agentel-session-data session 'copilot-tasks)
-        (setf (agentel-session-data session 'copilot-tasks) nil)))))
+  "Hand UPDATE of SESSION to its Copilot subagent, if it comes from one.
+Return non-nil when it did, so the parent leaves UPDATE out.  The
+updates handed to a child carry the agentId too, so a child keeps them."
+  (when-let* (((not (agentel-session-parent session)))
+              (id (agentel-copilot-subagent--agent-id update))
+              (connection (agentel-session-connection session)))
+    (unless (agentel-session-get id connection)
+      (run-hook-with-args 'agentel-session-update-functions session
+                          `((sessionUpdate . "subagent_update") (sessionId . ,id))))
+    (agentel-session-dispatch `((sessionId . ,id) (update . ,update)) connection)
+    t))
 
 (add-hook 'agentel-session-withhold-functions #'agentel-copilot-subagent--withhold-p)
-(add-hook 'agentel-session-changed-functions #'agentel-copilot-subagent--on-changed)
 
 (provide 'agentel-copilot-subagent)
 ;;; agentel-copilot-subagent.el ends here

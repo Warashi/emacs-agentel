@@ -21,18 +21,50 @@
   (agentel-test-wait-until (lambda () (eq (agentel-session-state session) 'idle)))
   (buffer-substring-no-properties (point-min) (point-max)))
 
+(defun agentel-copilot-subagent-test-tool-calls (session)
+  "Return the number of tool calls in the conversation of SESSION."
+  (cl-count 'tool (agentel-conversation-items session) :key #'agentel-store-model-type))
+
 (ert-deftest agentel-copilot-subagent-tool-calls-stay-out-of-the-parent ()
   (agentel-copilot-subagent-test-with-copilot session
-    (let ((text (agentel-copilot-subagent-test-run session "subagent please")))
-      (should (string-match-p "Explore the repository" text))
-      (should-not (string-match-p "Viewing /tmp/README\\.org" text)))))
+    (agentel-copilot-subagent-test-run session "subagent please")
+    (should (= (agentel-copilot-subagent-test-tool-calls session) 1))))
 
 (ert-deftest agentel-copilot-subagent-background-tool-calls-stay-out-of-the-parent ()
   (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-run session "background subagent please")
+    (should (= (agentel-copilot-subagent-test-tool-calls session) 1))))
+
+(ert-deftest agentel-copilot-subagent-background-reply-and-thoughts-stay-out-of-the-parent ()
+  (agentel-copilot-subagent-test-with-copilot session
     (let ((text (agentel-copilot-subagent-test-run
                  session "background subagent please")))
-      (should (string-match-p "Waiting for it\\." text))
-      (should-not (string-match-p "Viewing /tmp/README\\.org" text)))))
+      (should (string-match-p "The subagent reported a README\\." text))
+      (should-not (string-match-p "The repository has a README\\." text))
+      (should-not (string-match-p "Summarizing the files" text)))))
+
+(defun agentel-copilot-subagent-test-child-text (session)
+  "Return the transcript of the only subagent of SESSION."
+  (let ((children (agentel-session-children session)))
+    (should (= (length children) 1))
+    (with-current-buffer (agentel-session-buffer (car children))
+      (buffer-substring-no-properties (point-min) (point-max)))))
+
+(ert-deftest agentel-copilot-subagent-shows-in-a-buffer-of-its-own ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-run session "subagent please")
+    (let ((text (agentel-copilot-subagent-test-child-text session)))
+      (should (string-match-p "Viewing /tmp/README\\.org" text))
+      (should (string-match-p "Summarizing the files" text))
+      (should (string-match-p "The repository has a README\\." text)))))
+
+(ert-deftest agentel-copilot-subagent-in-the-background-shows-in-a-buffer-of-its-own ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-run session "background subagent please")
+    (let ((text (agentel-copilot-subagent-test-child-text session)))
+      (should (string-match-p "Viewing /tmp/README\\.org" text))
+      (should (string-match-p "Summarizing the files" text))
+      (should (string-match-p "The repository has a README\\." text)))))
 
 (ert-deftest agentel-copilot-subagent-reply-stays-out-of-the-parent ()
   (agentel-copilot-subagent-test-with-copilot session
@@ -61,53 +93,6 @@
     (let ((text (agentel-copilot-subagent-test-run
                  session "background subagent please")))
       (should (string-match-p "Waiting for it\\." text)))))
-
-(ert-deftest agentel-copilot-subagent-task-left-running-ends-with-the-turn ()
-  (let ((agentel-session--registry nil)
-        (agentel-session-changed-functions
-         (list #'agentel-copilot-subagent--on-changed))
-        (chunk '((sessionUpdate . "agent_message_chunk")
-                 (content . ((type . "text") (text . "Hi"))))))
-    (let ((session (agentel-session-create)))
-      (agentel-session-send session '(start-turn))
-      (agentel-copilot-subagent--withhold-p
-       session '((sessionUpdate . "tool_call_update") (toolCallId . "toolu_1")
-                 (rawInput . ((agent_type . "explore") (prompt . "Look.")))))
-      (should (agentel-copilot-subagent--withhold-p session chunk))
-      (agentel-session-send session '(finish-turn))
-      (should-not (agentel-copilot-subagent--withhold-p session chunk)))))
-
-(defconst agentel-copilot-subagent-test-task
-  '((sessionUpdate . "tool_call_update") (toolCallId . "toolu_1")
-    (rawInput . ((agent_type . "explore") (prompt . "Look."))))
-  "A task that runs a Copilot subagent in the foreground.")
-
-(defconst agentel-copilot-subagent-test-chunk
-  '((sessionUpdate . "agent_message_chunk")
-    (content . ((type . "text") (text . "Hi"))))
-  "A message chunk, from the subagent while its task runs.")
-
-(ert-deftest agentel-copilot-subagent-task-replayed-while-loading-keeps-its-chunks ()
-  (let ((agentel-session--registry nil)
-        (agentel-session-changed-functions
-         (list #'agentel-copilot-subagent--on-changed)))
-    (let ((session (agentel-session-create)))
-      (agentel-session-send session '(start-loading))
-      (agentel-copilot-subagent--withhold-p session agentel-copilot-subagent-test-task)
-      (should (agentel-copilot-subagent--withhold-p
-               session agentel-copilot-subagent-test-chunk)))))
-
-(ert-deftest agentel-copilot-subagent-task-replayed-while-loading-ends-with-the-next-turn ()
-  (let ((agentel-session--registry nil)
-        (agentel-session-changed-functions
-         (list #'agentel-copilot-subagent--on-changed)))
-    (let ((session (agentel-session-create)))
-      (agentel-session-send session '(start-loading))
-      (agentel-copilot-subagent--withhold-p session agentel-copilot-subagent-test-task)
-      (agentel-session-send session '(finish-loading))
-      (agentel-session-send session '(start-turn))
-      (should-not (agentel-copilot-subagent--withhold-p
-                   session agentel-copilot-subagent-test-chunk)))))
 
 (provide 'agentel-copilot-subagent-test)
 ;;; agentel-copilot-subagent-test.el ends here
