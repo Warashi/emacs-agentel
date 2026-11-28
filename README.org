@@ -79,7 +79,8 @@ Plan mode, whose value is a URL.
 
 agentel speaks ACP version 1 by default.  The agents named in
 =agentel-acp-v2-agents= are spoken to with version 2, which
-claude-agent-acp 0.106.0 speaks as a draft.  With it, the progress of
+claude-agent-acp speaks as a preview; agentel follows it up to 0.113.0.
+With it, the progress of
 dynamic workflows shows (see the pinned work below).  An agent that
 answers another version fails to start:
 
@@ -300,6 +301,15 @@ Each feature is one file that hooks into the session registry
 (=agentel-session.el=), the connection (=agentel-connection.el=) and the
 session buffer (=agentel-chat.el=), so it can be removed by deleting
 the file and its =require= in =agentel.el=.
+
+The features speak ACP version 2 alone.  An agent of version 1 is
+spoken to through the translator of =agentel-acp-v1.el=, which the
+connection hands what it sends and receives: it turns the requests of
+version 2 into version 1 and what the agent tells into version 2, as
+by telling the answer to a prompt as the idle state of the session.
+It also loads the features that serve version 1 alone, such as the
+subagents of Copilot CLI, so deleting it, its =require= and the tests
+of these drops version 1.
 
 State is written in the way of Elm.  A type of model defines how a
 message changes its data (=agentel-store-define=), and a store keeps

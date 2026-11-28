@@ -32,8 +32,9 @@
 ;;               arrives
 ;;
 ;; It answers initialize with the version asked for, up to 2, in the
-;; shape of claude-agent-acp 0.106.0 for 2; the copilot flavor answers 1
-;; like Copilot CLI 1.0.109.
+;; shape of claude-agent-acp 0.106.0 for 2, with the terminal output and
+;; the prompt suggestions of 0.113.0; the copilot flavor answers 1 like
+;; Copilot CLI 1.0.109.
 ;;
 ;; Anything else is echoed back.  The initialize response carries the
 ;; client capabilities it received under `_meta.receivedCapabilities'
