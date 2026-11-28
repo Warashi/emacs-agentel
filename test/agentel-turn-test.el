@@ -10,9 +10,8 @@
 
 (defmacro agentel-turn-test-with-session (&rest body)
   "Run BODY with a registered session bound to `session'.
-Requests to the
-agent are pushed to `sent' as (METHOD PARAMS ON-SUCCESS ON-FAILURE)
-instead of being sent, newest first."
+Requests to the agent are pushed to `sent' as (METHOD PARAMS
+ON-SUCCESS ON-FAILURE) instead of being sent, newest first."
   (declare (indent 0))
   `(let ((agentel-session--registry nil)
          (agentel-session-changed-functions nil)
