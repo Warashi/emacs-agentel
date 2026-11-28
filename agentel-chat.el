@@ -307,7 +307,7 @@ of a start that failed is never folded, since its lines tell why."
   (replace-regexp-in-string "^" "    " text))
 
 (defcustom agentel-chat-running-output-lines 5
-  "Number of the last lines of output a folded running tool call shows."
+  "Number of the last lines of output a folded tool call shows until it ends."
   :type 'natnum
   :group 'agentel)
 
@@ -322,8 +322,8 @@ of a start that failed is never folded, since its lines tell why."
   "Render the tool call ENTRY, folded when OPTIONS say so.
 The header is one line in the :width of OPTIONS, led by why the tool
 is called when the agent tells it; a title cut short there shows in
-full on top of the output.  A folded tool call that runs shows the
-last `agentel-chat-running-output-lines' lines of its output."
+full on top of the output.  A folded tool call that has not ended
+shows the last `agentel-chat-running-output-lines' lines of its output."
   (let* ((status (agentel-store-get entry 'status))
          (collapsed (plist-get options :collapsed))
          (icon (or (alist-get status agentel-chat--status-icons) "…"))
@@ -349,7 +349,7 @@ last `agentel-chat-running-output-lines' lines of its output."
      (cond
       ((not foldable) header)
       ((not collapsed) (concat header "\n" (agentel-chat--body body)))
-      ((and (eq status 'running) (> agentel-chat-running-output-lines 0)
+      ((and (memq status '(pending running)) (> agentel-chat-running-output-lines 0)
             (not (string-blank-p output)))
        (concat header "\n"
                (agentel-chat--body

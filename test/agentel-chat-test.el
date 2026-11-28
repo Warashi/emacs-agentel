@@ -307,6 +307,16 @@
                     (agentel-ui-view tool :width 80 :collapsed t))
                    "▸ ⟳ make\n    two\n    three"))))
 
+(ert-deftest agentel-chat-shows-the-end-of-the-output-of-a-folded-pending-tool ()
+  ;; claude-agent-acp keeps a Bash tool call pending while its output comes.
+  (let ((agentel-chat-running-output-lines 1)
+        (tool (agentel-store-model--make
+               :type 'tool
+               :data '((title . "make") (status . pending) (output . "one\ntwo")))))
+    (should (equal (substring-no-properties
+                    (agentel-ui-view tool :width 80 :collapsed t))
+                   "▸ … make\n    two"))))
+
 (ert-deftest agentel-chat-folds-the-output-of-a-tool-that-ended ()
   (let ((tool (agentel-store-model--make
                :type 'tool

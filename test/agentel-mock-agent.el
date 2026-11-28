@@ -21,6 +21,8 @@
 ;;               in a terminal of its own with version 2; it completes
 ;;               when the next prompt arrives
 ;;   slow        waits until the client cancels the turn
+;;   stream      with version 2, a foreground command whose output comes
+;;               while it runs; it ends when the client cancels the turn
 ;;   fail        fails the prompt request
 ;;   markdown    answers with headings, emphasis, a list and code
 ;;   wakeup      after the prompt ends, starts a turn of its own that
@@ -70,6 +72,8 @@
   "(SESSION-ID . TASK-ID) of the background command still running.")
 (defvar agentel-mock--asking nil
   "Id of the request to the client that a cancel withdraws.")
+(defvar agentel-mock--streaming nil
+  "(SESSION-ID . TOOL-CALL-ID) of the foreground command whose output comes.")
 (defvar agentel-mock--suggested nil
   "Non-nil when the client holds a suggestion of the next prompt.")
 (defvar agentel-mock--counter 0)
@@ -566,6 +570,36 @@ Like claude-agent-acp 0.107.1 on, a line feed goes with a carriage return."
     (setq agentel-mock--async (cons session-id task))
     (agentel-mock--state session-id "running")))
 
+(defun agentel-mock--stream-start (session-id)
+  "Run a foreground command in a terminal of SESSION-ID, as version 2 does.
+Its output comes while its tool call stays pending, as with
+claude-agent-acp 0.106.0."
+  (let ((task (format "toolu_bash%d" (cl-incf agentel-mock--counter))))
+    (agentel-mock--update session-id `((sessionUpdate . "terminal_update")
+                                       (terminalId . ,task)))
+    (agentel-mock--update
+     session-id `((sessionUpdate . "tool_call_update") (toolCallId . ,task)
+                  (name . "Bash") (title . "make test") (kind . "execute")
+                  (status . "pending") (rawInput . ((command . "make test")))
+                  (content . [((type . "terminal") (terminalId . ,task))])))
+    (agentel-mock--update session-id `((sessionUpdate . "terminal_update")
+                                       (terminalId . ,task) (command . "make test")))
+    (agentel-mock--update
+     session-id `((sessionUpdate . "terminal_output_chunk") (terminalId . ,task)
+                  (data . ,(agentel-mock--base64 "Ran 1 test\n"))))
+    (setq agentel-mock--streaming (cons session-id task))))
+
+(defun agentel-mock--stream-end ()
+  "End the foreground command of `agentel-mock--stream-start'."
+  (pcase-let ((`(,session-id . ,task) agentel-mock--streaming))
+    (agentel-mock--update session-id `((sessionUpdate . "terminal_update")
+                                       (terminalId . ,task)
+                                       (exitStatus . ((exitCode . 0)))))
+    (agentel-mock--update
+     session-id `((sessionUpdate . "tool_call_update") (toolCallId . ,task)
+                  (status . "completed")))
+    (setq agentel-mock--streaming nil)))
+
 (defun agentel-mock--terminal-end ()
   "End the background command, as version 2 does."
   (pcase-let ((`(,session-id . ,task) agentel-mock--async))
@@ -668,6 +702,9 @@ Like claude-agent-acp 0.107.1 on, a line feed goes with a carriage return."
       (agentel-mock--fail id session-id -32000 "Authentication required"))
      ((string-match-p "slow" text)
       (agentel-mock--say session-id "Working slowly")
+      (setq agentel-mock--prompt-id (cons id session-id)))
+     ((and (= agentel-mock--version 2) (string-match-p "stream" text))
+      (agentel-mock--stream-start session-id)
       (setq agentel-mock--prompt-id (cons id session-id)))
      ((and (eq agentel-mock-flavor 'copilot) (string-match-p "subagent" text))
       (agentel-mock--copilot-subagent id session-id
@@ -847,6 +884,8 @@ each message led by an empty one, and a state ends it."
         (agentel-mock--say (cdr agentel-mock--prompt-id) "Parent continued.")
         (agentel-mock--finish (car agentel-mock--prompt-id)
                               (cdr agentel-mock--prompt-id)))
+      (when agentel-mock--streaming
+        (agentel-mock--stream-end))
       (when agentel-mock--prompt-id
         (agentel-mock--finish (car agentel-mock--prompt-id)
                               (cdr agentel-mock--prompt-id) "cancelled")

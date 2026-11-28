@@ -144,5 +144,16 @@
                       session (car (hash-table-keys (agentel-terminal--table session))))
                      "Listening on port 3000\n[exited with code 0]\n")))))
 
+(ert-deftest agentel-terminal-v2-foreground-output-shows-until-the-command-ends ()
+  (let ((agentel-acp-v2-agents '(mock)))
+    (agentel-test-with-started session nil
+      (agentel-test-send "stream please")
+      (agentel-test-wait-for-text "make test\n +Ran 1 test")
+      (agentel-chat-cancel)
+      (agentel-test-wait-until (lambda () (eq (agentel-session-state session) 'idle)))
+      (should-not (save-excursion
+                    (goto-char (point-min))
+                    (re-search-forward "Ran 1 test" nil t))))))
+
 (provide 'agentel-terminal-test)
 ;;; agentel-terminal-test.el ends here
