@@ -53,10 +53,27 @@
                  '((sessionUpdate . "config_option_update")
                    (configOptions . [((configId . "mode") (currentValue . "plan"))])))))
 
+(ert-deftest agentel-acp-v1-answer-to-a-prompt-makes-the-session-idle ()
+  (let (delivered)
+    (cl-letf (((symbol-function 'agentel-connection-deliver)
+               (lambda (connection params) (push (cons connection params) delivered))))
+      (should (equal (agentel-acp-v1--result 'conn "session/prompt" '((sessionId . "s1"))
+                                             '((stopReason . "cancelled")))
+                     '((stopReason . "cancelled")))))
+    (should (equal delivered
+                   '((conn (sessionId . "s1")
+                           (update . ((sessionUpdate . "state_update") (state . "idle")
+                                      (stopReason . "cancelled")))))))))
+
+(ert-deftest agentel-acp-v1-drops-the-states-the-agent-tells ()
+  (should-not (agentel-acp-v1--update
+               nil '((sessionId . "s1")
+                     (update . ((sessionUpdate . "state_update") (state . "idle")))))))
+
 (ert-deftest agentel-acp-v1-leaves-results-without-config-options-as-they-are ()
-  (should (equal (agentel-acp-v1--result nil "session/prompt" nil
-                                         '((stopReason . "end_turn")))
-                 '((stopReason . "end_turn"))))
+  (should (equal (agentel-acp-v1--result nil "session/list" nil
+                                         '((sessions . [])))
+                 '((sessions . []))))
   (should-not (agentel-acp-v1--result nil "session/cancel" nil nil)))
 
 (ert-deftest agentel-acp-v1-tool-call-starts-with-its-first-update ()

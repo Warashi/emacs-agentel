@@ -17,7 +17,9 @@
 ;; What comes from the agent is turned into version 2: config options
 ;; are named by `configId', a tool call starts with `tool_call_update',
 ;; a plan is the one plan of `plan_update', and a permission request
-;; names its tool call as its subject.
+;; names its tool call as its subject.  The answer to a prompt ends its
+;; turn, which is told as the `state_update' of version 2 that makes the
+;; session idle.
 
 ;;; Code:
 
@@ -45,8 +47,16 @@
                            (map-delete (copy-alist option) 'id)))
                    options)))
 
-(defun agentel-acp-v1--result (_connection _method _params result)
-  "Return RESULT of version 1 as version 2 gives it."
+(defun agentel-acp-v1--result (connection method params result)
+  "Return RESULT of the request METHOD with PARAMS as version 2 gives it.
+The answer to a prompt ends the turn, which CONNECTION then tells as
+version 2 does, by the session becoming idle."
+  (when (equal method "session/prompt")
+    (agentel-connection-deliver
+     connection
+     `((sessionId . ,(alist-get 'sessionId params))
+       (update . ((sessionUpdate . "state_update") (state . "idle")
+                  (stopReason . ,(alist-get 'stopReason result)))))))
   (if-let* ((options (and (listp result) (alist-get 'configOptions result))))
       (cons (cons 'configOptions (agentel-acp-v1--config-options options))
             (map-delete (copy-alist result) 'configOptions))
@@ -70,8 +80,12 @@
 
 (defun agentel-acp-v1--update (_connection params)
   "Return the list of `session/update' PARAMS of version 2 for PARAMS."
-  (list (cons (cons 'update (agentel-acp-v1--session-update (alist-get 'update params)))
-              (map-delete (copy-alist params) 'update))))
+  (let ((update (alist-get 'update params)))
+    ;; The turns are told by the answers to the prompts, so a state the
+    ;; agent told as well would end a turn twice.
+    (unless (equal (alist-get 'sessionUpdate update) "state_update")
+      (list (cons (cons 'update (agentel-acp-v1--session-update update))
+                  (map-delete (copy-alist params) 'update))))))
 
 (defun agentel-acp-v1--agent-request (_connection method params)
   "Return the PARAMS of the request METHOD of the agent as version 2 has them."

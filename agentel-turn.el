@@ -11,22 +11,16 @@
 ;; agent to stop with `session/cancel'.  The reason a turn ended is
 ;; noted in the conversation unless it is its end.
 ;;
-;; In ACP version 1 the session is in its turn until the agent answers
-;; the prompt.  In version 2 the agent answers once it took the prompt,
-;; and tells the state of the session with `state_update': a turn runs
-;; from `running', also one the agent started itself, until an `idle'
-;; with a stop reason.  An `idle' without one only tells that the
-;; background work ended.
+;; The agent answers once it took the prompt, and tells the state of
+;; the session with `state_update': a turn runs from `running', also one
+;; the agent started itself, until an `idle' with a stop reason.  An
+;; `idle' without one only tells that the background work ended.
 
 ;;; Code:
 
 (require 'agentel-session)
 (require 'agentel-connection)
 (require 'agentel-conversation)
-
-(defun agentel-turn--v2-p (session)
-  "Return non-nil if the agent of SESSION speaks ACP version 2."
-  (eql (agentel-connection-version (agentel-session-connection session)) 2))
 
 (defun agentel-turn--finish (session)
   "Record that the turn of SESSION ended."
@@ -54,17 +48,12 @@
    (agentel-session-connection session) "session/prompt"
    `((sessionId . ,(agentel-session-id session))
      (prompt . [((type . "text") (text . ,text))]))
-   :on-success
-   (lambda (result)
-     (unless (agentel-turn--v2-p session)
-       (agentel-turn--end session (alist-get 'stopReason result))))
    :on-failure (lambda (error) (agentel-turn--fail session error))))
 
 (defun agentel-turn--on-update (session update)
   "Follow the turns of SESSION through the `state_update' UPDATE."
   (when (and (equal (alist-get 'sessionUpdate update) "state_update")
-             (not (agentel-session-parent session))
-             (agentel-turn--v2-p session))
+             (not (agentel-session-parent session)))
     (let-alist update
       (pcase .state
         ("running"

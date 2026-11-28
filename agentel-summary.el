@@ -169,11 +169,8 @@ not called once the returned connection was shut down."
              `((sessionId . ,session-id)
                (prompt . [((type . "text")
                            (text . ,(concat agentel-summary--instructions excerpt)))]))
-             ;; Version 2 answers once the agent took the prompt, and
-             ;; tells the end of the turn with `state_update'.
-             :on-success (lambda (_result)
-                           (unless (eql (agentel-connection-version connection) 2)
-                             (funcall answer)))
+             ;; The agent answers once it took the prompt, and tells the
+             ;; end of the turn with `state_update'.
              :on-failure fail)))
          (open
           (lambda (_connection)
