@@ -172,6 +172,13 @@
                   (agentel-list-test-seen 'b :state 'idle :project "b"))
                  '("  🙋 c" "● 💤 b" "  💤 a"))))
 
+(ert-deftest agentel-list-view-puts-idle-sessions-before-the-others ()
+  (should (equal (agentel-list-test-view
+                  (agentel-list-test-seen 'r :state 'running :project "r")
+                  (agentel-list-test-seen 'e :state 'exited :project "e")
+                  (agentel-list-test-seen 'i :state 'idle :project "i"))
+                 '("  💤 i" "  🏃 r" "  🔌 e"))))
+
 (ert-deftest agentel-list-view-marks-each-line-with-its-session ()
   (let ((text (agentel-ui-view
                (agentel-store-model--make
@@ -254,8 +261,15 @@
     (agentel-test-ask child)
     (should (equal (agentel-list-pending) (list parent other)))))
 
-(ert-deftest agentel-list-pending-leaves-out-sessions-that-need-nothing ()
+(ert-deftest agentel-list-pending-puts-the-idle-sessions-last ()
   (agentel-list-test-with-sessions
+    (agentel-test-ask other)
+    (should (equal (agentel-list-pending) (list other parent)))))
+
+(ert-deftest agentel-list-pending-leaves-out-sessions-at-work-or-ended ()
+  (agentel-list-test-with-sessions
+    (agentel-session-send parent '(start-turn))
+    (agentel-session-send other '(end exited))
     (should-not (agentel-list-pending))))
 
 (ert-deftest agentel-list-does-not-mark-a-session-whose-turn-ended-in-sight ()

@@ -47,9 +47,19 @@
     (agentel-pending-next)
     (should (eq (window-buffer) (agentel-session-buffer three)))))
 
+(ert-deftest agentel-pending-next-visits-an-idle-session-after-the-waiting-and-unread-ones ()
+  (agentel-pending-test-with-sessions
+    (agentel-session-send two '(start-turn))
+    (agentel-session-send two '(finish-turn))
+    (agentel-test-ask three)
+    (switch-to-buffer (agentel-session-buffer two))
+    (agentel-pending-next)
+    (should (eq (window-buffer) (agentel-session-buffer one)))))
+
 (ert-deftest agentel-pending-next-goes-back-to-the-first-after-the-last ()
   (agentel-pending-test-with-sessions
     (agentel-test-ask one)
+    (agentel-session-send two '(start-turn))
     (agentel-test-ask three)
     (switch-to-buffer (agentel-session-buffer three))
     (agentel-pending-next)
@@ -65,12 +75,17 @@
 
 (ert-deftest agentel-pending-next-stays-when-no-session-needs-the-user ()
   (agentel-pending-test-with-sessions
+    (agentel-session-send one '(start-turn))
+    (agentel-session-send two '(start-turn))
+    (agentel-session-send three '(end exited))
     (let ((buffer (current-buffer)))
       (agentel-pending-next)
       (should (eq (window-buffer) buffer)))))
 
 (ert-deftest agentel-pending-next-stays-when-only-the-current-session-needs-the-user ()
   (agentel-pending-test-with-sessions
+    (agentel-session-send one '(start-turn))
+    (agentel-session-send three '(start-turn))
     (agentel-test-ask two)
     (switch-to-buffer (agentel-session-buffer two))
     (agentel-pending-next)

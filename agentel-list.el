@@ -11,7 +11,8 @@
 ;; with its project and then its title, so the list stays readable in a
 ;; narrow window.  Sessions waiting for the user come first, then the
 ;; unread ones, marked with a dot: those whose turn ended while their
-;; buffer was out of sight, until it is shown again.  The list stays
+;; buffer was out of sight, until it is shown again.  The idle sessions
+;; follow, free for the user's next prompt.  The list stays
 ;; open in a side window until closed with the same command, and
 ;; `other-window' passes over it.
 ;;
@@ -193,10 +194,11 @@ project of its own and shows only its title."
 (defun agentel-list--rank (session seen unread)
   "Return where SESSION goes in the list, lower first.
 SEEN is what was seen of it and UNREAD the unread sessions.  Those
-that need the user rank below 2."
+that need the user rank below 3: waiting, unread, then idle."
   (cond ((eq (plist-get seen :state) 'waiting) 0)
         ((memq session unread) 1)
-        (t 2)))
+        ((eq (plist-get seen :state) 'idle) 2)
+        (t 3)))
 
 (defun agentel-list--ranked (data)
   "Return the top-level entries of the list DATA in the order shown.
@@ -213,7 +215,7 @@ sessions within a rank oldest first."
   "Return the text of the list MODEL shown with the plist OPTIONS.
 The option `:folded' is a hash table of the sessions hiding their
 subagents.  Sessions waiting for the user come first, then the unread ones,
-oldest first within a rank."
+then the idle ones, oldest first within a rank."
   (let ((folded (or (plist-get options :folded)
                     (make-hash-table :test 'eq)))
         (data (agentel-store-model-data model)))
@@ -237,10 +239,11 @@ oldest first within a rank."
 
 (defun agentel-list-pending ()
   "Return the top-level sessions that need the user, in the order listed.
-Those waiting for an answer come first, then the unread ones."
+Those waiting for an answer come first, then the unread ones, then
+the idle ones free for a prompt."
   (when-let* ((model (agentel-store-find agentel-list--store 'sessions)))
     (seq-keep (pcase-lambda (`(,session ,rank ,_seen))
-                (and (< rank 2) session))
+                (and (< rank 3) session))
               (agentel-list--ranked (agentel-store-model-data model)))))
 
 (defun agentel-list--send (message)

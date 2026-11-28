@@ -9,7 +9,7 @@
 ;; from any buffer, so the sessions are answered one after another
 ;; without going through the session list.  The sessions and their
 ;; order are those the list puts first: waiting for an answer, then
-;; unread.
+;; unread, then idle and free for a prompt.
 
 ;;; Code:
 

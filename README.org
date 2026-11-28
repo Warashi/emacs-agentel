@@ -239,7 +239,7 @@ title.  Subagents follow the session that started them.  Sessions
 waiting for the user, or for an answer to one of their subagents, come
 first.  Next come the unread sessions, marked with =●=: their turn
 ended while their buffer was not shown, and the mark goes once it is.
-=n= and =p= move to the next and previous session, subagents included.
+The idle sessions, free for a prompt, follow them.  =n= and =p= move to the next and previous session, subagents included.
 =RET= visits a session, =a= answers its oldest question, =c= cancels
 its turn and =k= stops it.  With ACP version 2, the work of a session
 in the background follows it as =└ ⚙= lines, and =RET= on one shows its
@@ -248,7 +248,7 @@ leaving their count (=▸3=) on its line, or shows them again.
 
 =M-x agentel-pending-next= (or =C-c C-n=) shows in the selected window
 the session after the current one among those the list puts first,
-waiting then unread, or the first of them from another buffer.  From
+waiting, unread then idle, or the first of them from another buffer.  From
 the list, which keeps its window, it shows in another window.  To
 answer the sessions one after another from anywhere:
 
@@ -269,7 +269,7 @@ frames on macOS notify through =osascript=.
 ** Summaries
 
 With =agentel-summary-agent= set, each session that needs the user,
-as the list puts first, is summed up above its prompt: its goal, where
+as the list puts first, idle ones included, is summed up above its prompt: its goal, where
 it stands, what it asks of the user and what could be answered.  It is
 off by default; set the agent, a name in =agentel-agents=, and the
 model, a value the agent accepts:

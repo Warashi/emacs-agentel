@@ -206,6 +206,14 @@ Each is a plist with the :excerpt, the :callback and :cancelled.")
     (should (string-match-p "work on two" (plist-get (car agentel-summary-test-runs)
                                                      :excerpt)))))
 
+(ert-deftest agentel-summary-sums-up-an-idle-session ()
+  (agentel-summary-test-with-sessions
+    (agentel-session-send one '(start-turn))
+    (agentel-summary--reconcile)
+    (should (= (length agentel-summary-test-runs) 1))
+    (should (string-match-p "work on two" (plist-get (car agentel-summary-test-runs)
+                                                     :excerpt)))))
+
 (ert-deftest agentel-summary-sums-up-one-session-at-a-time-in-the-order-listed ()
   (agentel-summary-test-with-sessions
     (agentel-session-send one '(start-turn))
@@ -264,6 +272,7 @@ Each is a plist with the :excerpt, the :callback and :cancelled.")
 
 (ert-deftest agentel-summary-does-not-sum-up-again-after-it-failed ()
   (agentel-summary-test-with-sessions
+    (agentel-session-send two '(start-turn))
     (agentel-test-ask one)
     (agentel-summary--reconcile)
     (agentel-summary-test-answer (car agentel-summary-test-runs) nil)
