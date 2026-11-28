@@ -15,8 +15,10 @@
 ;; history, and the value of a config option goes without its type.
 ;;
 ;; What comes from the agent is turned into version 2: config options
-;; are named by `configId', a tool call starts with `tool_call_update',
-;; a plan is the one plan of `plan_update', and a permission request
+;; are named by `configId', a tool call starts with `tool_call_update'
+;; and tells a file change as a patch, made by `diff-command' from the
+;; old and the new text, a plan is the one plan of `plan_update', and a
+;; permission request
 ;; names its tool call as its subject.  The answer to a prompt ends its
 ;; turn, which is told as the `state_update' of version 2 that makes the
 ;; session idle.
@@ -25,6 +27,7 @@
 
 (require 'map)
 (require 'agentel-connection)
+(require 'agentel-diff)
 
 (defun agentel-acp-v1--request (_connection method params)
   "Return (METHOD . PARAMS) of version 2 as version 1 sends them."
@@ -62,12 +65,30 @@ version 2 does, by the session becoming idle."
             (map-delete (copy-alist result) 'configOptions))
     result))
 
+(defun agentel-acp-v1--content-item (item)
+  "Return the tool call content ITEM of version 1 as version 2 has it.
+A file change of the old and the new text is a patch."
+  (if (and (equal (alist-get 'type item) "diff") (assq 'newText item))
+      (let-alist item
+        `((type . "diff") (path . ,.path)
+          ,@(when-let* ((diff (agentel-diff-unified .path .oldText .newText)))
+              `((patch . ((text . ,diff)))))))
+    item))
+
+(defun agentel-acp-v1--tool-call (tool)
+  "Return the fields of the tool call TOOL of version 1 as version 2 has them."
+  (if-let* ((content (alist-get 'content tool)))
+      (cons (cons 'content (vconcat (mapcar #'agentel-acp-v1--content-item content)))
+            (map-delete (copy-alist tool) 'content))
+    tool))
+
 (defun agentel-acp-v1--session-update (update)
   "Return the `session/update' UPDATE of version 1 as version 2 tells it."
   (pcase (alist-get 'sessionUpdate update)
     ;; Version 2 starts a tool call with its first update.
-    ("tool_call" (cons '(sessionUpdate . "tool_call_update")
-                       (map-delete (copy-alist update) 'sessionUpdate)))
+    ((or "tool_call" "tool_call_update")
+     (cons '(sessionUpdate . "tool_call_update")
+           (agentel-acp-v1--tool-call (map-delete (copy-alist update) 'sessionUpdate))))
     ;; A plan replaces the previous one, as one plan of version 2 does.
     ("plan" `((sessionUpdate . "plan_update")
               (plan . ((planId . "plan") (type . "items")
@@ -91,7 +112,8 @@ version 2 does, by the session becoming idle."
   "Return the PARAMS of the request METHOD of the agent as version 2 has them."
   (if-let* (((equal method "session/request_permission"))
             (tool (alist-get 'toolCall params)))
-      (cons `(subject . ((type . "tool_call") (toolCall . ,tool)))
+      (cons `(subject . ((type . "tool_call")
+                         (toolCall . ,(agentel-acp-v1--tool-call tool))))
             (map-delete (copy-alist params) 'toolCall))
     params))
 

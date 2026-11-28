@@ -7,6 +7,7 @@
 
 (require 'ert)
 (require 'agentel-acp-v1)
+(require 'agentel-conversation)
 
 (ert-deftest agentel-acp-v1-initialize-names-the-info-and-capabilities-of-the-client ()
   (should (equal (agentel-acp-v1--request
@@ -81,6 +82,26 @@
                   '((sessionUpdate . "tool_call") (toolCallId . "t1") (title . "Read")))
                  '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
                    (title . "Read")))))
+
+(ert-deftest agentel-acp-v1-file-change-shows-as-the-diff-of-its-texts ()
+  (dolist (item '(((type . "diff") (path . "/tmp/a") (oldText . "x\ny") (newText . "x\nz"))
+                  ((type . "diff") (path . "/tmp/new") (oldText) (newText . "hello"))
+                  ((type . "diff") (path . "/tmp/same") (oldText . "x") (newText . "x"))))
+    (let ((content (alist-get 'content
+                              (agentel-acp-v1-test-update
+                               `((sessionUpdate . "tool_call") (toolCallId . "t1")
+                                 (content . [,item]))))))
+      (should (equal-including-properties
+               (agentel-conversation--tool-output content)
+               (agentel-diff (alist-get 'path item) (alist-get 'oldText item)
+                             (alist-get 'newText item)))))))
+
+(ert-deftest agentel-acp-v1-file-change-of-a-permission-request-is-a-patch ()
+  (let-alist (agentel-acp-v1--agent-request
+              nil "session/request_permission"
+              '((toolCall . ((content . [((type . "diff") (path . "/tmp/a")
+                                          (oldText . "x") (newText . "y"))])))))
+    (should (string-match-p "^\\+y$" (alist-get 'text (alist-get 'patch (aref .subject.toolCall.content 0)))))))
 
 (ert-deftest agentel-acp-v1-plan-is-the-one-plan-of-the-session ()
   (should (equal (agentel-acp-v1-test-update

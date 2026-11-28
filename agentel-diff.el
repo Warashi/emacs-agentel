@@ -5,11 +5,10 @@
 
 ;;; Commentary:
 
-;; A tool call of ACP version 1 tells a file change as the old and the
-;; new text, of the whole file or of a snippet.  This file shows the
-;; change as a unified diff made by `diff-command', with the faces of
-;; `diff-mode'.  Version 2 tells the change as a git patch, shown with the
-;; same faces.
+;; A tool call tells a file change as a git patch, shown with the faces
+;; of `diff-mode'.  A change known as the old and the new text, of the
+;; whole file or of a snippet, is made into a unified diff by
+;; `diff-command' and shown the same way.
 
 ;;; Code:
 
@@ -41,7 +40,7 @@
              (split-string (string-trim-right patch "\n") "\n")
              "\n"))
 
-(defun agentel-diff (path old new)
+(defun agentel-diff-unified (path old new)
   "Return the unified diff of the file PATH changed from OLD to NEW.
 OLD is nil for a file that is created.  The diff is nil when nothing
 changes."
@@ -52,9 +51,15 @@ changes."
           (call-process diff-command nil t nil "-u" "--label" path "--label" path
                         old-file new-file)
           (unless (zerop (buffer-size))
-            (agentel-diff-patch (buffer-string))))
+            (buffer-string)))
       (delete-file old-file)
       (delete-file new-file))))
+
+(defun agentel-diff (path old new)
+  "Return the diff of the file PATH changed from OLD to NEW with faces.
+It is the one of `agentel-diff-unified', or nil when nothing changes."
+  (when-let* ((diff (agentel-diff-unified path old new)))
+    (agentel-diff-patch diff)))
 
 (provide 'agentel-diff)
 ;;; agentel-diff.el ends here
