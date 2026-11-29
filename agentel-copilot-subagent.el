@@ -19,8 +19,9 @@
 ;;
 ;; Nothing tells that a subagent ended, so a child runs from any update
 ;; it sends.  It is idle once the task tool call of the foreground
-;; completes, or once a read_agent tool call of the session tells it is,
-;; which Copilot CLI makes when a background subagent ends.  The
+;; ends, or once a read_agent tool call of the session tells it is,
+;; which Copilot CLI 1.0.117 was seen to make even when the model did
+;; not, right after a background subagent ended.  The
 ;; foreground task does not name its agentId, so its end makes every
 ;; child idle; a background child at work runs again with its next
 ;; update.
@@ -90,19 +91,23 @@ is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
   "Hand UPDATE of SESSION to its Copilot subagent, if it comes from one.
 Return non-nil when it did, so the parent leaves UPDATE out.  The
 updates handed to a child carry the agentId too, so a child keeps them."
-  (unless (agentel-session-parent session)
-    (if-let* ((id (agentel-copilot-subagent--agent-id update))
+  (when-let* (((not (agentel-session-parent session)))
+              (id (agentel-copilot-subagent--agent-id update))
               (connection (agentel-session-connection session)))
-        (let ((child (agentel-session-get id connection)))
-          (unless (and child (agentel-session-running-p child))
-            (agentel-copilot-subagent--tell session id "running"))
-          (agentel-session-dispatch `((sessionId . ,id) (update . ,update)) connection)
-          t)
-      (when (equal (alist-get 'sessionUpdate update) "tool_call_update")
-        (agentel-copilot-subagent--end session update))
-      nil)))
+    (let ((child (agentel-session-get id connection)))
+      (unless (and child (agentel-session-running-p child))
+        (agentel-copilot-subagent--tell session id "running")))
+    (agentel-session-dispatch `((sessionId . ,id) (update . ,update)) connection)
+    t))
+
+(defun agentel-copilot-subagent--on-update (session update)
+  "Make the subagents of SESSION idle whose end UPDATE tells."
+  (when (and (not (agentel-session-parent session))
+             (equal (alist-get 'sessionUpdate update) "tool_call_update"))
+    (agentel-copilot-subagent--end session update)))
 
 (add-hook 'agentel-session-withhold-functions #'agentel-copilot-subagent--withhold-p)
+(add-hook 'agentel-session-update-functions #'agentel-copilot-subagent--on-update)
 
 (provide 'agentel-copilot-subagent)
 ;;; agentel-copilot-subagent.el ends here

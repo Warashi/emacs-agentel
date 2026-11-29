@@ -155,6 +155,26 @@
      (agentel-copilot-subagent-test-said "agent-9"))
     (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
 
+(ert-deftest agentel-copilot-subagent-runs-while-another-background-task-completes ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-said "agent-9")
+     (agentel-copilot-subagent-test-call
+      "task-2" "Review" '((agent_type . "explore") (mode . "background")))
+     (agentel-copilot-subagent-test-done "task-2" "Agent started in background with agent_id: agent-8."))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
+
+(ert-deftest agentel-copilot-subagent-in-the-foreground-is-idle-once-its-task-fails ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-call
+      "task-1" "Explore" '((agent_type . "explore") (description . "Explore")))
+     (agentel-copilot-subagent-test-said "agent-9")
+     '((sessionUpdate . "tool_call_update") (toolCallId . "task-1") (status . "failed")))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'idle))))
+
 (ert-deftest agentel-copilot-subagent-is-idle-once-read-agent-tells-so ()
   (agentel-copilot-subagent-test-with-copilot session
     (agentel-copilot-subagent-test-dispatch
