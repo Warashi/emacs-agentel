@@ -47,7 +47,9 @@ messages, thoughts and tool calls of a subagent with its agentId, as
 1.0.117 does.  The subagent runs from its first update until its
 foreground task ends or a read_agent tool call tells it is idle; the
 end of a foreground task makes every subagent of the session idle, as
-it does not name its subagent.
+it does not name its subagent.  A background subagent is named after
+the description of its task, which the task's reply ties to the
+agentId; a foreground one has no name yet.
 
 * Usage
 
