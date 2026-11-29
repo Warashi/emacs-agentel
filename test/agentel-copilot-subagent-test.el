@@ -155,6 +155,29 @@
      (agentel-copilot-subagent-test-said "agent-9"))
     (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
 
+(defun agentel-copilot-subagent-test-name (session id)
+  "Return the name of the subagent ID of SESSION."
+  (agentel-session-name
+   (agentel-session-get id (agentel-session-connection session))))
+
+(ert-deftest agentel-copilot-subagent-in-the-background-is-named-after-its-task ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-call
+      "task-1" "Explore" '((agent_type . "explore") (mode . "background")
+                           (description . "Explore the parser")))
+     (agentel-copilot-subagent-test-done "task-1" "Agent started in background with agent_id: agent-9. You'll be notified when it completes.")
+     (agentel-copilot-subagent-test-said "agent-9"))
+    (should (equal (agentel-copilot-subagent-test-name session "agent-9")
+                   "Explore the parser"))))
+
+(ert-deftest agentel-copilot-subagent-in-the-background-is-named-in-the-turn ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-run session "background subagent please")
+    (should (equal (agentel-copilot-subagent-test-name session "agent-1")
+                   "Explore the repository"))))
+
 (ert-deftest agentel-copilot-subagent-runs-while-another-background-task-completes ()
   (agentel-copilot-subagent-test-with-copilot session
     (agentel-copilot-subagent-test-dispatch

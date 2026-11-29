@@ -25,6 +25,11 @@
 ;; foreground task does not name its agentId, so its end makes every
 ;; child idle; a background child at work runs again with its next
 ;; update.
+;;
+;; A background task ends at once, its text naming the agentId of the
+;; subagent it started, so the child gets the description of the task
+;; as its name and runs from then.  The agentId shows nowhere else
+;; before the subagent sends an update.
 
 ;;; Code:
 
@@ -38,8 +43,9 @@
 (defun agentel-copilot-subagent--update-calls (message data)
   "Return the DATA of the tool calls that end subagents changed by MESSAGE.
 DATA has the `calls' as (TOOL-CALL-ID . AGENT), where AGENT is the
-agentId read_agent reads, or t for a task of the foreground.  MESSAGE
-is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
+agentId read_agent reads, t for a task of the foreground, or (start
+DESCRIPTION) for a task that starts a subagent in the background.
+MESSAGE is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
   (let ((calls (alist-get 'calls data)))
     `((calls
        . ,(pcase message
@@ -50,10 +56,12 @@ is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
 (agentel-store-define 'agentel-copilot-subagent-calls
   #'agentel-copilot-subagent--update-calls)
 
-(defun agentel-copilot-subagent--tell (session id state)
-  "Announce to SESSION that its subagent ID is in STATE, a string."
+(defun agentel-copilot-subagent--tell (session id state &optional description)
+  "Announce to SESSION that its subagent ID is in STATE, a string.
+DESCRIPTION, if any, names the subagent."
   (run-hook-with-args 'agentel-session-update-functions session
                       `((sessionUpdate . "subagent_update") (sessionId . ,id)
+                        ,@(when description `((description . ,description)))
                         (state . ((state . ,state))))))
 
 (defun agentel-copilot-subagent--text (update)
@@ -66,8 +74,11 @@ is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
   (let* ((store (agentel-session-store session))
          (id (alist-get 'toolCallId update))
          (input (alist-get 'rawInput update))
-         (agent (cond ((alist-get 'agent_type input)
-                       (not (equal (alist-get 'mode input) "background")))
+         (agent (cond ((and (alist-get 'agent_type input)
+                            (equal (alist-get 'mode input) "background"))
+                       (when-let* ((description (alist-get 'description input)))
+                         `(start ,description)))
+                      ((alist-get 'agent_type input) t)
                       ((equal (alist-get 'title update) "read_agent")
                        (alist-get 'agent_id input)))))
     (when agent
@@ -77,15 +88,25 @@ is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
                 (model (agentel-store-find store 'copilot-subagent-calls))
                 (watched (assoc id (agentel-store-get model 'calls))))
       (agentel-store-update store model `(forget ,id))
-      (if (eq (cdr watched) t)
-          (dolist (child (agentel-session-children session))
-            (when (agentel-session-running-p child)
-              (agentel-copilot-subagent--tell session (agentel-session-id child) "idle")))
-        (when (and (equal (alist-get 'status update) "completed")
-                   (string-match-p "\\bstatus: idle\\b"
-                                   (agentel-copilot-subagent--text update))
-                   (agentel-session-get (cdr watched) (agentel-session-connection session)))
-          (agentel-copilot-subagent--tell session (cdr watched) "idle"))))))
+      (pcase (cdr watched)
+        ('t
+         (dolist (child (agentel-session-children session))
+           (when (agentel-session-running-p child)
+             (agentel-copilot-subagent--tell session (agentel-session-id child) "idle"))))
+        (`(start ,description)
+         (let ((text (agentel-copilot-subagent--text update)))
+           (when (and (equal (alist-get 'status update) "completed")
+                      (string-match
+                       "\\`Agent started in background with agent_id: \\([^.[:space:]]+\\)"
+                       text))
+             (agentel-copilot-subagent--tell
+              session (match-string 1 text) "running" description))))
+        (agent
+         (when (and (equal (alist-get 'status update) "completed")
+                    (string-match-p "\\bstatus: idle\\b"
+                                    (agentel-copilot-subagent--text update))
+                    (agentel-session-get agent (agentel-session-connection session)))
+           (agentel-copilot-subagent--tell session agent "idle")))))))
 
 (defun agentel-copilot-subagent--withhold-p (session update)
   "Hand UPDATE of SESSION to its Copilot subagent, if it comes from one.
