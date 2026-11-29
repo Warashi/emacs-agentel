@@ -33,7 +33,8 @@
 (ert-deftest agentel-copilot-subagent-background-tool-calls-stay-out-of-the-parent ()
   (agentel-copilot-subagent-test-with-copilot session
     (agentel-copilot-subagent-test-run session "background subagent please")
-    (should (= (agentel-copilot-subagent-test-tool-calls session) 1))))
+    ;; The task and the read_agent that tells its subagent is idle.
+    (should (= (agentel-copilot-subagent-test-tool-calls session) 2))))
 
 (ert-deftest agentel-copilot-subagent-background-reply-and-thoughts-stay-out-of-the-parent ()
   (agentel-copilot-subagent-test-with-copilot session
@@ -93,6 +94,108 @@
     (let ((text (agentel-copilot-subagent-test-run
                  session "background subagent please")))
       (should (string-match-p "Waiting for it\\." text)))))
+
+(defun agentel-copilot-subagent-test-dispatch (session &rest updates)
+  "Deliver UPDATES to SESSION as Copilot CLI sends them."
+  (dolist (update updates)
+    (agentel-session-dispatch `((sessionId . ,(agentel-session-id session))
+                                (update . ,update))
+                              (agentel-session-connection session))))
+
+(defun agentel-copilot-subagent-test-said (id)
+  "Return an update of the reply of the subagent ID."
+  `((sessionUpdate . "agent_message_chunk")
+    (content . ((type . "text") (text . "Working.")))
+    (_meta . ((github.com/copilot . ((agentId . ,id)))))))
+
+(defun agentel-copilot-subagent-test-call (id title input)
+  "Return the update that starts the tool call ID with TITLE and INPUT."
+  `((sessionUpdate . "tool_call_update") (toolCallId . ,id)
+    (title . ,title) (status . "pending") (rawInput . ,input)))
+
+(defun agentel-copilot-subagent-test-done (id &optional text)
+  "Return the update that completes the tool call ID with TEXT."
+  `((sessionUpdate . "tool_call_update") (toolCallId . ,id) (status . "completed")
+    ,@(when text
+        `((content . [((type . "content")
+                       (content . ((type . "text") (text . ,text))))])))))
+
+(defun agentel-copilot-subagent-test-state (session id)
+  "Return the state of the subagent ID of SESSION."
+  (agentel-session-state
+   (agentel-session-get id (agentel-session-connection session))))
+
+(defconst agentel-copilot-subagent-test-idle
+  "Agent is idle (waiting for messages). agent_id: agent-9, agent_type: explore, status: idle, description: Explore, elapsed: 2s, total_turns: 1\n\n[Turn 0]\nDone."
+  "What read_agent tells of the subagent agent-9 once it is idle.")
+
+(ert-deftest agentel-copilot-subagent-runs-once-it-sends-an-update ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session (agentel-copilot-subagent-test-said "agent-9"))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
+
+(ert-deftest agentel-copilot-subagent-in-the-foreground-is-idle-once-its-task-completes ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-call
+      "task-1" "Explore" '((agent_type . "explore") (description . "Explore")))
+     (agentel-copilot-subagent-test-said "agent-9")
+     (agentel-copilot-subagent-test-done "task-1" "Done."))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'idle))))
+
+(ert-deftest agentel-copilot-subagent-in-the-background-runs-after-its-task-completes ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-call
+      "task-1" "Explore" '((agent_type . "explore") (mode . "background")))
+     (agentel-copilot-subagent-test-done "task-1" "Agent started in background with agent_id: agent-9.")
+     (agentel-copilot-subagent-test-said "agent-9"))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
+
+(ert-deftest agentel-copilot-subagent-is-idle-once-read-agent-tells-so ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-said "agent-9")
+     (agentel-copilot-subagent-test-call
+      "read-1" "read_agent" '((agent_id . "agent-9") (since_turn . 0)))
+     (agentel-copilot-subagent-test-done "read-1" agentel-copilot-subagent-test-idle))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'idle))))
+
+(ert-deftest agentel-copilot-subagent-runs-while-read-agent-tells-it-runs ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-said "agent-9")
+     (agentel-copilot-subagent-test-call
+      "read-1" "read_agent" '((agent_id . "agent-9") (since_turn . 0)))
+     (agentel-copilot-subagent-test-done
+      "read-1" "Agent is running. agent_id: agent-9, agent_type: explore, status: running"))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
+
+(ert-deftest agentel-copilot-subagent-runs-again-when-an-idle-one-sends-an-update ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-said "agent-9")
+     (agentel-copilot-subagent-test-call
+      "read-1" "read_agent" '((agent_id . "agent-9") (since_turn . 0)))
+     (agentel-copilot-subagent-test-done "read-1" agentel-copilot-subagent-test-idle)
+     (agentel-copilot-subagent-test-said "agent-9"))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
+
+(ert-deftest agentel-copilot-subagent-in-the-background-is-idle-after-the-turn ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-run session "background subagent please")
+    (should (eq (agentel-copilot-subagent-test-state session "agent-1") 'idle))))
+
+(ert-deftest agentel-copilot-subagent-in-the-foreground-is-idle-after-the-turn ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-run session "subagent please")
+    (should (eq (agentel-copilot-subagent-test-state session "agent-1") 'idle))))
 
 (provide 'agentel-copilot-subagent-test)
 ;;; agentel-copilot-subagent-test.el ends here

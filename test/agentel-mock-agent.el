@@ -483,7 +483,9 @@ Like claude-agent-acp 0.109.0 on, after the end of the turn."
   "Run a subagent under SESSION-ID the way Copilot CLI does, then end prompt ID.
 The subagent runs as a task tool call of the session, and its tool
 calls, thoughts and reply carry its agentId.  With BACKGROUND the task
-ends as soon as the subagent starts and the session goes on meanwhile."
+ends as soon as the subagent starts and the session goes on meanwhile,
+and the subagent ends with the read_agent tool call of the session that
+tells it is idle."
   (let ((task (format "toolu_task_%d" (cl-incf agentel-mock--counter)))
         (tool (format "call_%d" (cl-incf agentel-mock--counter)))
         (meta '((github.com/copilot . ((agentId . "agent-1"))))))
@@ -514,6 +516,18 @@ ends as soon as the subagent starts and the session goes on meanwhile."
                   (status . "completed") (_meta . ,meta)))
     (agentel-mock--say session-id "Summarizing the files." "agent_thought_chunk" meta)
     (agentel-mock--say session-id "The repository has a README." nil meta)
+    (when background
+      (let ((read (format "read_%d" (cl-incf agentel-mock--counter))))
+        (agentel-mock--update
+         session-id `((sessionUpdate . "tool_call") (toolCallId . ,read)
+                      (title . "read_agent") (kind . "read") (status . "pending")
+                      (rawInput . ((agent_id . "agent-1") (since_turn . 0)))))
+        (agentel-mock--update
+         session-id `((sessionUpdate . "tool_call_update") (toolCallId . ,read)
+                      (status . "completed")
+                      (content . [((type . "content")
+                                   (content . ((type . "text")
+                                               (text . "Agent is idle (waiting for messages). agent_id: agent-1, agent_type: explore, status: idle, description: Explore the repository, elapsed: 2s, total_turns: 1\n\n[Turn 0]\nThe repository has a README."))))])))))
     (unless background
       (agentel-mock--update
        session-id `((sessionUpdate . "tool_call_update") (toolCallId . ,task)
