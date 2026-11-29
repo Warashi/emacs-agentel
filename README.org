@@ -44,7 +44,10 @@ background, gets a buffer of its own as one of claude-agent-acp does;
 the parent shows its task tool call, whose content is the reply of a
 subagent it waited for.  This relies on Copilot CLI marking the
 messages, thoughts and tool calls of a subagent with its agentId, as
-1.0.117 does.  The subagent stays idle in the parent while it works.
+1.0.117 does.  The subagent runs from its first update until its
+foreground task ends or a read_agent tool call tells it is idle; the
+end of a foreground task makes every subagent of the session idle, as
+it does not name its subagent.
 
 * Usage
 
