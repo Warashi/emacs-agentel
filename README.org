@@ -46,10 +46,11 @@ subagent it waited for.  This relies on Copilot CLI marking the
 messages, thoughts and tool calls of a subagent with its agentId, as
 1.0.117 and 1.0.118 do.  The subagent runs from its first update
 until its foreground task ends, a read_agent tool call tells it is
-idle, or the turn of the session ends, which Copilot CLI holds until
-its background subagents end.  Cancelling a subagent stops nothing, as
-Copilot CLI takes no cancel for it; cancelling the session stops its
-subagents too.  A subagent is named after the description of its task, which
+idle, or the turn of the session ends, which 1.0.118 was seen to hold
+until its background subagent ended.  Cancelling a subagent stops
+nothing, as Copilot CLI takes no cancel for it; cancelling the session
+stopped its subagent too.  A subagent is named after the description
+of its task, which
 the task's reply ties to the agentId: a background task names it as it
 starts, a foreground one ends with the last message of its subagent.
 A foreground subagent has no name while it runs, and the end of a

@@ -31,9 +31,10 @@
 ;; child has it, as when the task fails, every child is idle; a child at
 ;; work runs again with its next update.
 ;;
-;; The turn of the session lasts until its background subagents end, as
-;; 1.0.117 and 1.0.118 were seen to do, and cancelling it stops them, so
-;; every child is idle once the turn ends.  Cancelling the agentId stops
+;; The turn of the session lasts until its background subagents end,
+;; even when the model does not wait for them, and cancelling it stops
+;; them, as 1.0.118 was seen to do with one subagent, so every child is
+;; idle once the turn ends.  Cancelling the agentId stops
 ;; nothing.
 ;;
 ;; A background task ends at once, its text naming the agentId of the
