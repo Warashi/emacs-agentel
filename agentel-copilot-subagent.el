@@ -21,10 +21,15 @@
 ;; it sends.  It is idle once the task tool call of the foreground
 ;; ends, or once a read_agent tool call of the session tells it is,
 ;; which Copilot CLI 1.0.117 was seen to make even when the model did
-;; not, right after a background subagent ended.  The
-;; foreground task does not name its agentId, so its end makes every
-;; child idle; a background child at work runs again with its next
-;; update.
+;; not, right after a background subagent ended.
+;;
+;; A foreground task does not name its agentId, but ends with the last
+;; message of its subagent, as 1.0.117 and 1.0.118 were seen to do even
+;; with several tasks at once, which start their subagents in no fixed
+;; order.  The child whose last message the task's reply is gets the
+;; description of the task as its name and is idle.  When no single
+;; child has it, as when the task fails, every child is idle; a child at
+;; work runs again with its next update.
 ;;
 ;; A background task ends at once, its text naming the agentId of the
 ;; subagent it started, so the child gets the description of the task
@@ -43,8 +48,9 @@
 (defun agentel-copilot-subagent--update-calls (message data)
   "Return the DATA of the tool calls that end subagents changed by MESSAGE.
 DATA has the `calls' as (TOOL-CALL-ID . AGENT), where AGENT is the
-agentId read_agent reads, t for a task of the foreground, or (start
-DESCRIPTION) for a task that starts a subagent in the background.
+agentId read_agent reads, (wait DESCRIPTION) for a task of the
+foreground, or (start DESCRIPTION) for a task that starts a subagent in
+the background.
 MESSAGE is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
   (let ((calls (alist-get 'calls data)))
     `((calls
@@ -69,6 +75,20 @@ DESCRIPTION, if any, names the subagent."
   (mapconcat (lambda (item) (or (alist-get 'text (alist-get 'content item)) ""))
              (alist-get 'content update) "\n"))
 
+(defun agentel-copilot-subagent--replied (session text)
+  "Return the subagents of SESSION whose last message is TEXT.
+A task of the foreground names no agentId, but ends with the last
+message of its subagent."
+  (let ((text (string-trim text)))
+    (unless (string-empty-p text)
+      (seq-filter
+       (lambda (child)
+         (when-let* ((item (seq-find
+                            (lambda (item) (eq (agentel-store-model-type item) 'agent))
+                            (reverse (agentel-conversation-items child)))))
+           (equal (string-trim (or (agentel-store-get item 'text) "")) text)))
+       (agentel-session-children session)))))
+
 (defun agentel-copilot-subagent--end (session update)
   "Make the subagents of SESSION idle whose end the tool call UPDATE tells."
   (let* ((store (agentel-session-store session))
@@ -78,7 +98,8 @@ DESCRIPTION, if any, names the subagent."
                             (equal (alist-get 'mode input) "background"))
                        (when-let* ((description (alist-get 'description input)))
                          `(start ,description)))
-                      ((alist-get 'agent_type input) t)
+                      ((alist-get 'agent_type input)
+                       `(wait ,(alist-get 'description input)))
                       ((equal (alist-get 'title update) "read_agent")
                        (alist-get 'agent_id input)))))
     (when agent
@@ -89,10 +110,17 @@ DESCRIPTION, if any, names the subagent."
                 (watched (assoc id (agentel-store-get model 'calls))))
       (agentel-store-update store model `(forget ,id))
       (pcase (cdr watched)
-        ('t
-         (dolist (child (agentel-session-children session))
-           (when (agentel-session-running-p child)
-             (agentel-copilot-subagent--tell session (agentel-session-id child) "idle"))))
+        (`(wait ,description)
+         (let ((matched (and (equal (alist-get 'status update) "completed")
+                             (agentel-copilot-subagent--replied
+                              session (agentel-copilot-subagent--text update)))))
+           (if (= (length matched) 1)
+               (agentel-copilot-subagent--tell
+                session (agentel-session-id (car matched)) "idle" description)
+             (dolist (child (agentel-session-children session))
+               (when (agentel-session-running-p child)
+                 (agentel-copilot-subagent--tell
+                  session (agentel-session-id child) "idle"))))))
         (`(start ,description)
          (let ((text (agentel-copilot-subagent--text update)))
            (when (and (equal (alist-get 'status update) "completed")

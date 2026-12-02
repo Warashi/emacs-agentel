@@ -102,10 +102,10 @@
                                 (update . ,update))
                               (agentel-session-connection session))))
 
-(defun agentel-copilot-subagent-test-said (id)
-  "Return an update of the reply of the subagent ID."
+(defun agentel-copilot-subagent-test-said (id &optional text)
+  "Return an update of the reply of the subagent ID, TEXT or \"Working.\"."
   `((sessionUpdate . "agent_message_chunk")
-    (content . ((type . "text") (text . "Working.")))
+    (content . ((type . "text") (text . ,(or text "Working."))))
     (_meta . ((github.com/copilot . ((agentId . ,id)))))))
 
 (defun agentel-copilot-subagent-test-call (id title input)
@@ -171,6 +171,56 @@
      (agentel-copilot-subagent-test-said "agent-9"))
     (should (equal (agentel-copilot-subagent-test-name session "agent-9")
                    "Explore the parser"))))
+
+(ert-deftest agentel-copilot-subagent-in-the-foreground-is-named-after-its-task ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-call
+      "task-1" "Explore the parser"
+      '((agent_type . "explore") (mode . "sync") (description . "Explore the parser")))
+     (agentel-copilot-subagent-test-said "agent-9" "The parser is small.")
+     (agentel-copilot-subagent-test-done "task-1" "The parser is small."))
+    (should (equal (agentel-copilot-subagent-test-name session "agent-9")
+                   "Explore the parser"))))
+
+(ert-deftest agentel-copilot-subagent-in-the-foreground-is-named-in-the-turn ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-run session "subagent please")
+    (should (equal (agentel-copilot-subagent-test-name session "agent-1")
+                   "Explore the repository"))))
+
+(ert-deftest agentel-copilot-subagent-runs-while-a-parallel-foreground-task-completes ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-call
+      "task-1" "Slow" '((agent_type . "explore") (description . "Slow")))
+     (agentel-copilot-subagent-test-call
+      "task-2" "Quick" '((agent_type . "explore") (description . "Quick")))
+     (agentel-copilot-subagent-test-said "agent-8" "Quick done.")
+     (agentel-copilot-subagent-test-said "agent-9" "Still slow.")
+     (agentel-copilot-subagent-test-done "task-2" "Quick done."))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-8") 'idle))
+    (should (equal (agentel-copilot-subagent-test-name session "agent-8") "Quick"))))
+
+(ert-deftest agentel-copilot-subagent-in-the-foreground-is-matched-by-its-last-message ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-call
+      "task-1" "Count" '((agent_type . "explore") (description . "Count")))
+     (agentel-copilot-subagent-test-said "agent-9" "Counting first.")
+     `((sessionUpdate . "tool_call_update") (toolCallId . "call-1")
+       (title . "wc -l a.txt") (status . "pending")
+       (_meta . ((github.com/copilot . ((agentId . "agent-9"))))))
+     (agentel-copilot-subagent-test-said "agent-8" "Unrelated.")
+     (agentel-copilot-subagent-test-said "agent-9" "It has 3 lines.")
+     (agentel-copilot-subagent-test-done "task-1" "It has 3 lines."))
+    (should (equal (agentel-copilot-subagent-test-name session "agent-9") "Count"))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'idle))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-8") 'running))))
 
 (ert-deftest agentel-copilot-subagent-in-the-background-is-named-in-the-turn ()
   (agentel-copilot-subagent-test-with-copilot session
