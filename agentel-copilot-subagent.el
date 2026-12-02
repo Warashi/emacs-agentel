@@ -31,6 +31,11 @@
 ;; child has it, as when the task fails, every child is idle; a child at
 ;; work runs again with its next update.
 ;;
+;; The turn of the session lasts until its background subagents end, as
+;; 1.0.117 and 1.0.118 were seen to do, and cancelling it stops them, so
+;; every child is idle once the turn ends.  Cancelling the agentId stops
+;; nothing.
+;;
 ;; A background task ends at once, its text naming the agentId of the
 ;; subagent it started, so the child gets the description of the task
 ;; as its name and runs from then.  The agentId shows nowhere else
@@ -46,18 +51,21 @@
   (alist-get 'agentId (alist-get 'github.com/copilot (alist-get '_meta update))))
 
 (defun agentel-copilot-subagent--update-calls (message data)
-  "Return the DATA of the tool calls that end subagents changed by MESSAGE.
-DATA has the `calls' as (TOOL-CALL-ID . AGENT), where AGENT is the
-agentId read_agent reads, (wait DESCRIPTION) for a task of the
-foreground, or (start DESCRIPTION) for a task that starts a subagent in
-the background.
-MESSAGE is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
-  (let ((calls (alist-get 'calls data)))
-    `((calls
-       . ,(pcase message
-            (`(watch ,id ,agent) (cons (cons id agent) (assoc-delete-all id calls)))
-            (`(forget ,id) (assoc-delete-all id calls))
-            (_ (agentel-store-reject message)))))))
+  "Return the DATA of the Copilot subagents of a session changed by MESSAGE.
+DATA has the `calls' that end subagents as (TOOL-CALL-ID . AGENT), where
+AGENT is the agentId read_agent reads, (wait DESCRIPTION) for a task of
+the foreground, or (start DESCRIPTION) for a task that starts a
+subagent in the background, and the `agents' announced.  MESSAGE is
+\\=(watch TOOL-CALL-ID AGENT), (forget TOOL-CALL-ID) or (meet AGENT)."
+  (let ((calls (alist-get 'calls data))
+        (agents (alist-get 'agents data)))
+    (pcase message
+      (`(watch ,id ,agent)
+       (setq calls (cons (cons id agent) (assoc-delete-all id calls))))
+      (`(forget ,id) (setq calls (assoc-delete-all id calls)))
+      (`(meet ,agent) (unless (member agent agents) (push agent agents)))
+      (_ (agentel-store-reject message)))
+    `((calls . ,calls) (agents . ,agents))))
 
 (agentel-store-define 'agentel-copilot-subagent-calls
   #'agentel-copilot-subagent--update-calls)
@@ -65,6 +73,8 @@ MESSAGE is (watch TOOL-CALL-ID AGENT) or (forget TOOL-CALL-ID)."
 (defun agentel-copilot-subagent--tell (session id state &optional description)
   "Announce to SESSION that its subagent ID is in STATE, a string.
 DESCRIPTION, if any, names the subagent."
+  (agentel-store-dispatch (agentel-session-store session) 'copilot-subagent-calls
+                          'agentel-copilot-subagent-calls `(meet ,id))
   (run-hook-with-args 'agentel-session-update-functions session
                       `((sessionUpdate . "subagent_update") (sessionId . ,id)
                         ,@(when description `((description . ,description)))
@@ -74,6 +84,15 @@ DESCRIPTION, if any, names the subagent."
   "Return the text of the content of the tool call UPDATE."
   (mapconcat (lambda (item) (or (alist-get 'text (alist-get 'content item)) ""))
              (alist-get 'content update) "\n"))
+
+(defun agentel-copilot-subagent--idle-all (session)
+  "Make every running Copilot subagent of SESSION idle."
+  (when-let* ((model (agentel-store-find (agentel-session-store session)
+                                         'copilot-subagent-calls)))
+    (dolist (child (agentel-session-children session))
+      (when (and (member (agentel-session-id child) (agentel-store-get model 'agents))
+                 (agentel-session-running-p child))
+        (agentel-copilot-subagent--tell session (agentel-session-id child) "idle")))))
 
 (defun agentel-copilot-subagent--replied (session text)
   "Return the subagents of SESSION whose last message is TEXT.
@@ -117,10 +136,7 @@ message of its subagent."
            (if (= (length matched) 1)
                (agentel-copilot-subagent--tell
                 session (agentel-session-id (car matched)) "idle" description)
-             (dolist (child (agentel-session-children session))
-               (when (agentel-session-running-p child)
-                 (agentel-copilot-subagent--tell
-                  session (agentel-session-id child) "idle"))))))
+             (agentel-copilot-subagent--idle-all session))))
         (`(start ,description)
          (let ((text (agentel-copilot-subagent--text update)))
            (when (and (equal (alist-get 'status update) "completed")
@@ -151,9 +167,13 @@ updates handed to a child carry the agentId too, so a child keeps them."
 
 (defun agentel-copilot-subagent--on-update (session update)
   "Make the subagents of SESSION idle whose end UPDATE tells."
-  (when (and (not (agentel-session-parent session))
-             (equal (alist-get 'sessionUpdate update) "tool_call_update"))
-    (agentel-copilot-subagent--end session update)))
+  (unless (agentel-session-parent session)
+    (pcase (alist-get 'sessionUpdate update)
+      ("tool_call_update" (agentel-copilot-subagent--end session update))
+      ("state_update"
+       (when (and (equal (alist-get 'state update) "idle")
+                  (alist-get 'stopReason update))
+         (agentel-copilot-subagent--idle-all session))))))
 
 (add-hook 'agentel-session-withhold-functions #'agentel-copilot-subagent--withhold-p)
 (add-hook 'agentel-session-update-functions #'agentel-copilot-subagent--on-update)

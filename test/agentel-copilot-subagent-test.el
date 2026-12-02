@@ -280,6 +280,14 @@
      (agentel-copilot-subagent-test-said "agent-9"))
     (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'running))))
 
+(ert-deftest agentel-copilot-subagent-is-idle-once-the-turn-of-its-parent-ends ()
+  (agentel-copilot-subagent-test-with-copilot session
+    (agentel-copilot-subagent-test-dispatch
+     session
+     (agentel-copilot-subagent-test-said "agent-9")
+     '((sessionUpdate . "state_update") (state . "idle") (stopReason . "cancelled")))
+    (should (eq (agentel-copilot-subagent-test-state session "agent-9") 'idle))))
+
 (ert-deftest agentel-copilot-subagent-in-the-background-is-idle-after-the-turn ()
   (agentel-copilot-subagent-test-with-copilot session
     (agentel-copilot-subagent-test-run session "background subagent please")
