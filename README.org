@@ -156,6 +156,7 @@ transcript grows so that the prompt stays at the bottom.
 | =C-c C-b=           | show the report of background work (ACP v2)                         |
 | =C-c C-w=           | copy the code of a code block                                       |
 | =TAB=               | complete a slash command or an =@= path, or fold the entry at point |
+| =RET=               | on a tool call with a file, show the file; else fold the entry      |
 | =M-p= / =M-n=       | previous / next sent prompt                                         |
 | =p= / =n=           | on a tool call or thought, go to the previous / next                |
 
@@ -166,7 +167,9 @@ narrowest window showing the buffer and at most at
 windows change.  A tool call leads
 with the reason the agent gives for it, such as the description of a
 Bash command, then its title; unfolding it shows the whole title and
-the output.  While it runs, the last
+the output.  When the agent tells the files it works on, such as the
+file it reads or edits, =RET= on it shows the first one at its line in
+another window.  While it runs, the last
 =agentel-chat-running-output-lines= lines of its output show under it
 even when it is folded.  A file change shows as a unified diff made by
 =diff-command=, there and in the permission request; before the change
