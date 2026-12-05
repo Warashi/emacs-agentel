@@ -120,7 +120,7 @@ call `agentel-chat-render'.")
 (defvar-keymap agentel-chat-entry-map
   :doc "Keymap on foldable transcript entries."
   "TAB" #'agentel-chat-toggle
-  "RET" #'agentel-chat-toggle
+  "RET" #'agentel-chat-visit-or-toggle
   "n" #'agentel-chat-next-entry
   "p" #'agentel-chat-previous-entry
   "<mouse-1>" #'agentel-chat-toggle)
@@ -200,6 +200,26 @@ pinned lines its models."
   (interactive)
   (when-let* ((entry (agentel-chat-entry-at)))
     (agentel-ui-region-toggle agentel-chat--region entry)))
+
+(defun agentel-chat--visit (location)
+  "Show the file of LOCATION, a (PATH . LINE), at LINE when there is one."
+  (let ((path (car location))
+        (line (cdr location)))
+    (unless (file-exists-p path)
+      (user-error "No such file: %s" path))
+    (pop-to-buffer (find-file-noselect path))
+    (when line
+      (goto-char (point-min))
+      (forward-line (1- line)))))
+
+(defun agentel-chat-visit-or-toggle ()
+  "Show the file the entry at point works on, or else fold or unfold it.
+A tool call tells the files it works on, and the first is shown."
+  (interactive)
+  (if-let* ((entry (agentel-chat-entry-at))
+            (location (car (agentel-store-get entry 'locations))))
+      (agentel-chat--visit location)
+    (agentel-chat-toggle)))
 
 ;; Entries are apart by text without this keymap, so the run of text
 ;; with it is the whole entry, unfolded or not.

@@ -189,6 +189,60 @@
     (agentel-chat-toggle)
     (should (string-match-p "file body" (agentel-chat-test-transcript)))))
 
+(defun agentel-chat-test-ret-on (text)
+  "Run the command RET runs on the first TEXT of the transcript."
+  (goto-char (point-min))
+  (search-forward text)
+  (goto-char (match-beginning 0))
+  (call-interactively (keymap-lookup nil "RET" nil nil (point))))
+
+(ert-deftest agentel-chat-ret-opens-the-line-a-tool-call-works-on ()
+  (let ((file (make-temp-file "agentel-chat-test" nil nil "one\ntwo\nthree\n")))
+    (unwind-protect
+        (agentel-chat-test-with-session
+          (agentel-chat-test-update
+           `((sessionUpdate . "tool_call_update") (toolCallId . "t1")
+             (title . "Read the file") (status . "completed")
+             (locations . [((path . ,file) (line . 2))])))
+          (save-window-excursion
+            (agentel-chat-test-ret-on "Read the")
+            (should (equal (buffer-file-name) file))
+            (should (equal (thing-at-point 'line t) "two\n"))
+            (kill-buffer)))
+      (delete-file file))))
+
+(ert-deftest agentel-chat-ret-opens-the-file-of-a-tool-call-without-a-line ()
+  (let ((file (make-temp-file "agentel-chat-test" nil nil "one\ntwo\n")))
+    (unwind-protect
+        (agentel-chat-test-with-session
+          (agentel-chat-test-update
+           `((sessionUpdate . "tool_call_update") (toolCallId . "t1")
+             (title . "Write the file") (status . "completed")
+             (locations . [((path . ,file))])))
+          (save-window-excursion
+            (agentel-chat-test-ret-on "Write the")
+            (should (equal (buffer-file-name) file))
+            (kill-buffer)))
+      (delete-file file))))
+
+(ert-deftest agentel-chat-ret-on-a-tool-call-without-files-toggles-it ()
+  (agentel-chat-test-with-session
+    (agentel-chat-test-update
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
+       (title . "ls") (status . "completed")
+       (content . [((type . "content")
+                    (content . ((type . "text") (text . "file body"))))])))
+    (agentel-chat-test-ret-on "ls")
+    (should (string-match-p "file body" (agentel-chat-test-transcript)))))
+
+(ert-deftest agentel-chat-ret-on-a-missing-file-is-a-user-error ()
+  (agentel-chat-test-with-session
+    (agentel-chat-test-update
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
+       (title . "Read gone") (status . "completed")
+       (locations . [((path . "/nonexistent/agentel/gone") (line . 1))])))
+    (should-error (agentel-chat-test-ret-on "Read gone") :type 'user-error)))
+
 (ert-deftest agentel-chat-keeps-the-colors-of-a-diff-in-tool-output ()
   (agentel-chat-test-with-session
     (agentel-chat-test-update
