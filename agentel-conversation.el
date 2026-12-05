@@ -117,8 +117,9 @@ It is called with the item and non-nil when the item was added."
   "Return the DATA of a tool call changed by MESSAGE.
 The message carries the fields it changes: `title', `why' the agent
 calls it, `status', one of `pending', `running', `done', `failed',
-`cancelled' and `paused', `output' as text, and `terminal', non-nil
-when the output is that of a terminal."
+`cancelled' and `paused', `output' as text, `terminal', non-nil
+when the output is that of a terminal, and `locations', the files it
+works on as a list of (PATH . LINE) with LINE counting from 1 or nil."
   (pcase message
     (`(update ,fields)
      (dolist (field fields data)
@@ -199,17 +200,28 @@ only the changes are named."
                       content))))
     (string-join parts "\n")))
 
+(defun agentel-conversation--locations (locations)
+  "Return the tool call LOCATIONS as a list of (PATH . LINE).
+LINE counts from 1, or is nil when no line is told."
+  (mapcar (lambda (location)
+            (cons (alist-get 'path location) (alist-get 'line location)))
+          locations))
+
 (defun agentel-conversation--tool-fields (update)
   "Return the fields of a tool call told by UPDATE."
   (let ((why (alist-get 'description (alist-get 'rawInput update)))
         (content (alist-get 'content update)))
-    (seq-filter
-     #'cdr
-     `((title . ,(alist-get 'title update))
-       (why . ,(and (stringp why) why))
-       (status . ,(cdr (assoc (alist-get 'status update)
-                              agentel-conversation--statuses)))
-       (output . ,(and content (agentel-conversation--tool-output content)))))))
+    (append
+     (seq-filter
+      #'cdr
+      `((title . ,(alist-get 'title update))
+        (why . ,(and (stringp why) why))
+        (status . ,(cdr (assoc (alist-get 'status update)
+                               agentel-conversation--statuses)))
+        (output . ,(and content (agentel-conversation--tool-output content)))))
+     ;; An empty list replaces the locations too, so it is not filtered out.
+     (when-let* ((locations (assq 'locations update)))
+       `((locations . ,(agentel-conversation--locations (cdr locations))))))))
 
 (defun agentel-conversation--plan-steps (entries)
   "Return the steps of a plan told by ENTRIES."

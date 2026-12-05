@@ -111,6 +111,24 @@
                              "--- /tmp/a\n+++ /tmp/a\n@@ -1 +1 @@\n-x\n+y\n"
                              "--- /tmp/b\n+++ /tmp/b\n@@ -0,0 +1 @@\n+y"))))))
 
+(ert-deftest agentel-conversation-keeps-the-files-a-tool-call-works-on ()
+  (agentel-conversation-test-with-session
+    (agentel-conversation-test-update
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1") (title . "Edit a")
+       (locations . [((path . "/tmp/a") (line . 3)) ((path . "/tmp/b") (line))])))
+    (should (equal (alist-get 'locations (cdar (agentel-conversation-test-items session)))
+                   '(("/tmp/a" . 3) ("/tmp/b"))))
+    (agentel-conversation-test-update
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1") (locations . [])))
+    (should-not (alist-get 'locations (cdar (agentel-conversation-test-items session))))
+    (agentel-conversation-test-update
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1")
+       (locations . [((path . "/tmp/c") (line . 1))])))
+    (agentel-conversation-test-update
+     '((sessionUpdate . "tool_call_update") (toolCallId . "t1") (status . "completed")))
+    (should (equal (alist-get 'locations (cdar (agentel-conversation-test-items session)))
+                   '(("/tmp/c" . 1))))))
+
 (ert-deftest agentel-conversation-shows-the-patch-of-an-acp-v2-diff ()
   (agentel-conversation-test-with-session
     (agentel-conversation-test-update
